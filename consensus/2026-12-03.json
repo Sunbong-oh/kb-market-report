@@ -1,0 +1,45 @@
+{
+ "day": "2026-12-03",
+ "since": "2026-12-02",
+ "made": "2026-12-03 03:30",
+ "title": "26년 12월 3일 증권사 리포트 목표주가 변동",
+ "body": "■ 12월 3일(목) 신규 기업 리포트 2건 (전 섹터 · 12/2~12/3 03:30 발간분)\n- 목표주가 상향 0 / 하향 1 / 유지 0 / 신규·비교불가 1\n\n■ 목표주가 상향 (0건)\n- 없음\n\n■ 목표주가 하향 (1건)\n1. 티에스이 400,000 → 300,000원 (-25.0%) · LS증권 · Buy\n   「2027년에도 성장하는 Probe Card」\n\n■ 신규 커버리지·직전 비교불가 (1건)\n- 아로마티카(유진투자증권)\n\n▶ 한 줄 요약: 하향 우위(0:1), 최대 하향 티에스이 -25.0%\n\n(데이터: 한경 컨센서스·네이버 증권 리서치 · 같은 증권사 직전 리포트 대비 · 2026-12-03 03:30 기준)",
+ "items": [
+  {
+   "company": "티에스이",
+   "code": "131290",
+   "broker": "LS증권",
+   "title": "2027년에도 성장하는 Probe Card",
+   "day": "2026-12-02",
+   "target": 300000,
+   "prev_target": 400000,
+   "prev_day": "2026-10-22",
+   "pct": -25.0,
+   "opinion": "Buy",
+   "prev_opinion": "Buy",
+   "opinion_changed": false,
+   "summary": [
+    "2027년에도 성장하는 Probe Card"
+   ],
+   "pdf": "https://consensus.hankyung.com/analysis/downpdf?report_idx=654708",
+   "source": "한경"
+  },
+  {
+   "company": "아로마티카",
+   "code": "0015N0",
+   "broker": "유진투자증권",
+   "title": "기억하세요. 헤어는 아로마티카",
+   "day": "2026-12-02",
+   "target": null,
+   "prev_target": null,
+   "prev_day": null,
+   "pct": null,
+   "opinion": "없음",
+   "prev_opinion": null,
+   "opinion_changed": false,
+   "summary": [],
+   "pdf": "https://stock.pstatic.net/stock-research/company/63/20261202_company_802270000.pdf",
+   "source": "네이버"
+  }
+ ]
+}
