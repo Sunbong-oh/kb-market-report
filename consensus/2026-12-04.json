@@ -1,0 +1,62 @@
+{
+ "day": "2026-12-04",
+ "since": "2026-12-03",
+ "made": "2026-12-04 07:18",
+ "title": "26년 12월 4일 증권사 리포트 목표주가 변동",
+ "body": "■ 12월 4일(금) 신규 기업 리포트 3건 (전 섹터 · 12/3~12/4 07:18 발간분)\n- 목표주가 상향 0 / 하향 0 / 유지 1 / 신규·비교불가 2\n\n■ 목표주가 상향 (0건)\n- 없음\n\n■ 목표주가 하향 (0건)\n- 없음\n\n■ 신규 커버리지·직전 비교불가 (2건)\n- 셀로맥스사이언스(한화투자증권) · 토모큐브(대신증권)\n\n▶ 한 줄 요약: 목표주가를 바꾼 리포트가 없었습니다\n\n(데이터: 한경 컨센서스·네이버 증권 리서치 · 같은 증권사 직전 리포트 대비 · 2026-12-04 07:18 기준)",
+ "items": [
+  {
+   "company": "SK",
+   "code": "034730",
+   "broker": "SK증권",
+   "title": "SK 에코플랜트 완전자회사 편입의 기대효과",
+   "day": "2026-12-03",
+   "target": 800000,
+   "prev_target": 800000,
+   "prev_day": "2026-08-31",
+   "pct": 0.0,
+   "opinion": "매수",
+   "prev_opinion": "매수",
+   "opinion_changed": false,
+   "summary": [
+    "SK 에코플랜트 완전자회사 편입의 기대효과"
+   ],
+   "pdf": "https://consensus.hankyung.com/analysis/downpdf?report_idx=654745",
+   "source": "한경"
+  },
+  {
+   "company": "셀로맥스사이언스",
+   "code": "471820",
+   "broker": "한화투자증권",
+   "title": "IPO 의무 발간: 이익 회복, 해외 확장",
+   "day": "2026-12-03",
+   "target": null,
+   "prev_target": null,
+   "prev_day": "2026-06-25",
+   "pct": null,
+   "opinion": "없음",
+   "prev_opinion": "없음",
+   "opinion_changed": false,
+   "summary": [],
+   "pdf": "https://stock.pstatic.net/stock-research/company/16/20261203_company_110392000.pdf",
+   "source": "네이버"
+  },
+  {
+   "company": "토모큐브",
+   "code": "475960",
+   "broker": "대신증권",
+   "title": "오가노이드 볼 땐 토모큐브",
+   "day": "2026-12-03",
+   "target": null,
+   "prev_target": null,
+   "prev_day": null,
+   "pct": null,
+   "opinion": "없음",
+   "prev_opinion": null,
+   "opinion_changed": false,
+   "summary": [],
+   "pdf": "https://stock.pstatic.net/stock-research/company/15/20261203_company_371305000.pdf",
+   "source": "네이버"
+  }
+ ]
+}
