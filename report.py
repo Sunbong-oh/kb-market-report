@@ -367,14 +367,19 @@ def main() -> int:
     except Exception as exc:
         print(f"OneDrive 저장 실패: {exc}")
     if send:  # 시험 실행(--no-send)은 텔레그램·GitHub 모두 건드리지 않는다
-        if shots:
-            send_telegram(shots, f"KB 시장 리포트 {taken}")
+        # 장마감(close) 리포트는 텔레그램으로 보내지 않는다(사용자 지시 2026-12-08). 사이트·음성 브리핑용 업로드는 그대로.
+        # 수동 '지금 수급'(now) 실행은 예전처럼 보낸다.
+        if os.environ.get("REPORT_MODE") != "close":
+            if shots:
+                send_telegram(shots, f"KB 시장 리포트 {taken}")
+            else:
+                send_telegram_text(f"⚠️ KB 서버 오류로 화면 사진은 못 만들어, 장중 수급 마지막 기록({fb_time} 기준)으로 장마감 리포트를 만들었어요.")
+            if cal_text:  # 일정 사진을 못 만든 날만: 예전처럼 글자로
+                send_telegram_text("\n".join(cal_text).strip())
+            send_telegram_file(snapshot, "사이트 스냅샷 · 파일을 눌러 브라우저로 열면 차트 확대·체크박스·터치 값 확인이 됩니다")
+            print("텔레그램 전송 완료")
         else:
-            send_telegram_text(f"⚠️ KB 서버 오류로 화면 사진은 못 만들어, 장중 수급 마지막 기록({fb_time} 기준)으로 장마감 리포트를 만들었어요.")
-        if cal_text:  # 일정 사진을 못 만든 날만: 예전처럼 글자로
-            send_telegram_text("\n".join(cal_text).strip())
-        send_telegram_file(snapshot, "사이트 스냅샷 · 파일을 눌러 브라우저로 열면 차트 확대·체크박스·터치 값 확인이 됩니다")
-        print("텔레그램 전송 완료")
+            print("장마감 리포트: 텔레그램 전송 안 함")
         # 전송에 성공한 뒤에 올린다: 장마감(close) 실행이면 '오늘 발송함' 표시도 함께 올라가 중복 발송을 막는다
         try:
             print(publish(snapshot, shots, blog_dir, now, mark_sent=os.environ.get("REPORT_MODE") == "close"))
