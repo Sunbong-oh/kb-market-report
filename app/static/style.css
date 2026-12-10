@@ -82,6 +82,10 @@ code { font-size: 12px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .card h2 { font-size: 15px; margin: 0; }
 .muted { color: var(--muted); font-size: 12px; }
+/* 자료 출처 표시: KB OpenAPI가 막혀 네이버 증권으로 대신 만든 리포트 */
+.src-note { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--warn-bg);
+  color: #a35a00; font-size: 11px; font-weight: 700; letter-spacing: -.2px; }
+@media (prefers-color-scheme: dark) { .src-note { color: #ffd479; } }
 
 .up { color: var(--up); }
 .down { color: var(--down); }

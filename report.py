@@ -99,7 +99,7 @@ def capture(prefix: Path, snap_html: Path | None = None) -> tuple[list[tuple[Pat
         try:
             page.wait_for_selector("#report-title .t", timeout=30_000)
             page.wait_for_selector("svg.mini polyline", timeout=30_000)
-            page.wait_for_selector("#investors .bar-row", timeout=30_000)
+            page.wait_for_selector("#investors .bar-row, #investors .empty", timeout=30_000)
             page.wait_for_selector("#themes .theme-row, #themes .empty", timeout=30_000)
             page.wait_for_selector("#topvalue .tv-row, #topvalue .empty, #topvalue .err", timeout=30_000)
         except Exception as exc:
@@ -140,8 +140,12 @@ def stitch_below(top: Path, bottom: Path) -> None:
         browser.close()
 
 
-def build_snapshot(api: dict, path: Path, taken: str) -> None:
-    """서버 없이 폰에서 열 수 있는 단일 HTML: CSS·JS·데이터를 모두 넣고 fetch를 내장 데이터로 바꾼다."""
+def build_snapshot(api: dict, path: Path, taken: str, note: str | None = None) -> None:
+    """서버 없이 폰에서 열 수 있는 단일 HTML: CSS·JS·데이터를 모두 넣고 fetch를 내장 데이터로 바꾼다.
+
+    note 를 주지 않으면 자료 출처를 보고 정한다 - KB OpenAPI가 막혀 네이버 증권으로 대신 만든 날은
+    리포트 위쪽·배너에 '네이버 증권 기준 대체 데이터'라고 적는다.
+    """
     static = ROOT / "app" / "static"
     html = (static / "index.html").read_text(encoding="utf-8")
     css = (static / "style.css").read_text(encoding="utf-8")
@@ -150,9 +154,12 @@ def build_snapshot(api: dict, path: Path, taken: str) -> None:
     keep = ("/api/status", "/api/market", "/api/macro", "/api/futures", "/api/indices", "/api/themes", "/api/top-value")
     api = {k: v for k, v in api.items() if k.startswith(keep)}
     data = json.dumps(api, ensure_ascii=False).replace("</", "<\\/")
+    if note is None:
+        note = "네이버 증권 기준 대체 데이터" if (api.get("/api/market") or {}).get("source") == "naver" else ""
     shim = f"""<script>
 window.__SNAPSHOT__ = {data};
 window.__SNAPSHOT_TIME__ = {json.dumps(taken, ensure_ascii=False)};
+window.__SNAPSHOT_NOTE__ = {json.dumps(note, ensure_ascii=False)};
 window.fetch = async (url, opts) => {{
   const u = new URL(url, "http://snapshot");
   const body = (opts && opts.method && opts.method !== "GET") ? undefined : window.__SNAPSHOT__[u.pathname + u.search];
@@ -326,6 +333,8 @@ def main() -> int:
         finally:
             if proc:
                 proc.terminate()
+    if (api.get("/api/market") or {}).get("source") == "naver":  # KB가 막혀 네이버 증권으로 대신 만든 날
+        print("KB OpenAPI 대신 네이버 증권 자료로 리포트를 만듭니다 (화면에 '네이버 증권 대체' 표시)")
     # 영업일에만 장마감 리포트를 보낸다: 코스피의 가장 최근 거래일이 오늘이 아니면 휴장일(공휴일 등)
     if os.environ.get("REPORT_MODE") == "close":
         last_day = ((api.get("/api/indices/intraday") or {}).get("KGG01P") or {}).get("date")

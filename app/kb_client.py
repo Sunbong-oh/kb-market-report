@@ -53,6 +53,14 @@ class KBApiError(RuntimeError):
     pass
 
 
+# KB 호스트에 아예 붙지 못할 때(해외 IP 차단·네트워크 단절)의 휴식 시간(초).
+# 이게 없으면 리포트 화면이 KB API를 여럿 부를 때마다 10초 타임아웃을 차례로 기다려 15분
+# 작업 제한을 넘긴다(2026-12-10). 두 번 잇달아 실패하면 네이버 대체 자료로 바로 넘어간다.
+# (한 번만 실패한 날은 회사 PC 화면이 잠간 흔들리는 정도로 두고 그대로 KB를 쓴다)
+DOWN_SECONDS = 30.0
+FAILS_TO_TRIP = 2
+
+
 class KBClient:
     def __init__(self, settings: Settings):
         self.s = settings
@@ -61,12 +69,32 @@ class KBClient:
         self._token_exp = 0.0
         self._token_lock = asyncio.Lock()
         self._cache: dict[str, tuple[float, dict]] = {}
+        self._down_until = 0.0
+        self._fails = 0
+
+    # ------------------------------------------------------------ 접속 실패 기억
+    def _check_down(self) -> None:
+        left = self._down_until - time.time()
+        if left > 0:
+            raise KBApiError(f"KB OpenAPI 접속 실패가 이어져 {left:.0f}초 뒤에 다시 시도합니다")
+
+    def _trip(self, what: str, exc: BaseException) -> None:
+        self._fails += 1
+        print(f"{what} 실패({self._fails}/{FAILS_TO_TRIP}): {type(exc).__name__}: {exc}", flush=True)
+        if self._fails >= FAILS_TO_TRIP:
+            self._down_until = time.time() + DOWN_SECONDS
+            self._fails = 0
+            print(f"→ {DOWN_SECONDS:.0f}초 동안 KB 호출을 건너뜀", flush=True)
+
+    def _ok(self) -> None:
+        self._fails = 0
 
     async def close(self) -> None:
         await self._http.aclose()
 
     # ------------------------------------------------------------------ auth
     async def _issue_token(self) -> None:
+        self._check_down()  # 이미 접속이 안 되는 중이면 10초를 또 기다리지 않고 바로 실패한다
         body = {
             "dataHeader": DATA_HEADER,
             "dataBody": {
@@ -75,7 +103,11 @@ class KBClient:
                 "grantType": "client_credentials",
             },
         }
-        res = await self._http.post("/oauth2/token", json=body, headers={"Content-Type": "application/json"})
+        try:
+            res = await self._http.post("/oauth2/token", json=body, headers={"Content-Type": "application/json"})
+        except httpx.TransportError as exc:  # 접속 자체가 안 됨 (해외 IP 차단 등)
+            self._trip("KB 토큰 요청", exc)
+            raise KBApiError(f"KB OpenAPI에 연결하지 못했습니다: {type(exc).__name__}") from exc
         if res.status_code != 200:
             raise KBApiError(f"토큰 발급 실패 (HTTP {res.status_code}): {res.text[:200]}")
         payload = res.json()
@@ -107,6 +139,7 @@ class KBClient:
         if self.s.demo_mode:
             result = demo.response(tr_code, data_body)
         else:
+            self._check_down()
             result = await self._call_remote(tr_code, data_body)
         self._cache[key] = (time.time(), result)
         return result
@@ -120,7 +153,11 @@ class KBClient:
                 "appKey": self.s.app_key,
                 "Authorization": f"bearer {await self.token(force=attempt > 0)}",
             }
-            res = await self._http.post(endpoint, json=body, headers=headers)
+            try:
+                res = await self._http.post(endpoint, json=body, headers=headers)
+            except httpx.TransportError as exc:  # 타임아웃·접속 실패 -> 잠시 KB를 건너뛴다
+                self._trip(f"KB {tr_code} 요청", exc)
+                raise KBApiError(f"KB OpenAPI에 연결하지 못했습니다: {type(exc).__name__}") from exc
             if res.status_code == 401 and attempt == 0:
                 continue  # 토큰 만료 → 재발급 후 1회 재시도
             if res.status_code != 200:
@@ -135,5 +172,6 @@ class KBClient:
                 header = payload.get("dataHeader") or {}
                 msg = header.get("processMessage") or str(payload)[:200]
                 raise KBApiError(f"{tr_code}: {msg} (processCode {header.get('processCode', '-')})")
+            self._ok()
             return data
         raise KBApiError(f"{tr_code}: 인증 실패")

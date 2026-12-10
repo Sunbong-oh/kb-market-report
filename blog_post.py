@@ -104,8 +104,10 @@ def build_body(api: dict, now: datetime) -> str:
             lines.append("- 선물·옵션 수급: 장 마감 약 1시간 뒤 KB에서 초기화되어 표시할 값이 없습니다.")
         else:
             lines.append(f"- 선물: {_flow_line(inv, 'futures')}")
-            lines.append(f"- 콜옵션: {_flow_line(inv, 'call')}")
-            lines.append(f"- 풋옵션: {_flow_line(inv, 'put')}")
+            # 네이버 대체 자료에는 콜·풋옵션 수급이 없다 -> 값이 있는 자료에서만 적는다
+            if any(inv.get(name, {}).get(k) is not None for name, _ in BIG3 for k in ("call", "put")):
+                lines.append(f"- 콜옵션: {_flow_line(inv, 'call')}")
+                lines.append(f"- 풋옵션: {_flow_line(inv, 'put')}")
 
     th = api.get("/api/themes") or {}
     if th.get("themes"):
@@ -138,7 +140,9 @@ def build_body(api: dict, now: datetime) -> str:
     summary = _summary(inv, kospi)
     if summary:
         lines += ["", f"▶ 한 줄 요약: {summary}"]
-    lines += ["", f"(데이터: KB증권 OpenAPI · {now:%Y-%m-%d %H:%M} 기준)"]
+    # 자료 출처: KB OpenAPI가 막힌 날(해외 서버)은 서버가 네이버 증권으로 대신 만든다
+    src = "네이버 증권(대체)" if market.get("source") == "naver" else "KB증권 OpenAPI"
+    lines += ["", f"(데이터: {src} · {now:%Y-%m-%d %H:%M} 기준)"]
     return "\n".join(lines) + "\n"
 
 
