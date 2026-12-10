@@ -287,6 +287,21 @@ def flow_live_snapshot(now: datetime) -> dict | None:
     except Exception as exc:
         print(f"flow-live 대체 자료 못 읽음: {exc}")
         return None
+    if j.get("date") == f"{now:%Y%m%d}" and str(j.get("time", "")) < "15:30" and (j.get("data") or {}).get("/api/market") \
+            and f"{now:%H:%M}" >= "15:40":
+        # 장중 수집이 장 마감 전에 끊긴 날(2026-12-10: PC 실행기 연결이 14:58 에 끊김): 지수·분봉은 네이버, 투자자별 현물
+        # 순매수는 다음 증권의 장 마감 값으로 고쳐 쓴다(live_snapshot.fallback_market 과 같은 방식). 선물·테마·거래대금은 끊긴 시각 기준.
+        try:
+            import live_snapshot
+            alt = live_snapshot.fallback_market(j, now)
+        except Exception as exc:
+            alt = {}
+            print(f"flow-live 장 마감 값 보충 실패: {type(exc).__name__}: {exc}")
+        if alt.get("/api/market"):
+            print(f"flow-live 기록이 {j.get('time')} 에 끊김 → 지수·현물 수급을 네이버·다음 장 마감 값으로 보충해 사용")
+            j["data"].update(alt)
+            j["stale_from"] = j.get("time")
+            j["time"] = f"{now:%H:%M}"
     if j.get("date") != f"{now:%Y%m%d}" or str(j.get("time", "")) < "15:30" or not (j.get("data") or {}).get("/api/market"):
         print(f"flow-live 대체 자료 쓸 수 없음: {j.get('date')} {j.get('time')}")
         return None
