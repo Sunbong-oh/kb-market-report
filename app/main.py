@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import demo, market, themes, topvalue
+from . import demo, market, naver_market, themes, topvalue
 from .config import settings
 from .flow_upload import backfill, live_loop, upload_loop
 from .futures_flow import FuturesFlowStore, record_loop
@@ -122,10 +122,22 @@ async def get_program_stock(code: str):
 
 
 # ------------------------------------------------------------ 시장 동향
+async def _naver_fallback(what: str, exc: BaseException) -> dict | None:
+    """KB가 막힌 곳(GitHub 해외 러너)에서 네이버 증권 자료로 대신한다. 없으면 None(부른 쪽이 원래 오류를 올린다)."""
+    print(f"KB {what} 실패 → 네이버 증권으로 대체: {type(exc).__name__}: {exc}", flush=True)
+    return await naver_market.load()
+
+
 @app.get("/api/market")
 async def get_market():
     """시장종합: 지수·프로그램매매(차익/비차익)·투자자별 순매수."""
-    return await market.market_summary(kb)
+    try:
+        return await market.market_summary(kb)
+    except Exception as exc:  # KB 접속 실패(해외 IP 차단·타임아웃) -> 네이버 증권 (source=naver)
+        st = await _naver_fallback("시장종합", exc)
+        if st is None:
+            raise
+        return naver_market.market_summary(st, now_kst())
 
 
 @app.get("/api/macro")
@@ -151,7 +163,13 @@ async def get_indices_intraday():
 
     나스닥 선물·KOSPI200 선물은 수치만 표시한다 (분 단위 기록이 필요한 차트는 그리지 않음).
     """
-    charts = await asyncio.gather(*(market.index_minute(kb, i) for i in market.INDEX_CHART_MARKET))
+    try:
+        charts = await asyncio.gather(*(market.index_minute(kb, i) for i in market.INDEX_CHART_MARKET))
+    except Exception as exc:  # KB 접속 실패 -> 네이버 지수 분봉
+        st = await _naver_fallback("지수 분봉", exc)
+        if st is None:
+            raise
+        return naver_market.indices_intraday(st)
     return dict(zip(market.INDEX_CHART_MARKET, charts))
 
 
@@ -175,6 +193,18 @@ async def get_futures(minutes: int = 1):
     """KOSPI200 최근월 선물 분봉 + 투자자별 선물 순매수 분 단위 추이."""
     if minutes not in (1, 3, 5):
         raise HTTPException(400, "minutes는 1, 3, 5 중 하나입니다.")
+    try:
+        return await _futures_from_kb(minutes)
+    except HTTPException:
+        raise
+    except Exception as exc:  # KB 접속 실패 -> 네이버 선물 분봉·투자자별 수급
+        st = await _naver_fallback("선물 분봉", exc)
+        if st is None:
+            raise
+        return naver_market.futures(st, minutes)
+
+
+async def _futures_from_kb(minutes: int) -> dict:
     summary = await kb.call("IVSA0070")
     fut = market.front_futures(summary)
     if not fut:

@@ -41,7 +41,8 @@ async function loadStatus() {
   const [y, mo, d] = s.now.slice(0, 10).split("-").map(Number);
   const wd = "일월화수목금토"[new Date(y, mo - 1, d).getDay()];
   const title = s.now.slice(11, 16) < "15:30" && s.now.slice(11, 16) >= "08:30" ? "장중 수급" : "장마감 수급";  // 장중에 받은 것은 '장중'으로 표시
-  $("#report-title").innerHTML = `<span class="t">${title}</span><span class="d">${y}.${String(mo).padStart(2, "0")}.${String(d).padStart(2, "0")} (${wd}) · ${s.now.slice(11, 16)} 기준</span>`;
+  const note = window.__SNAPSHOT_NOTE__ ? ` · ${window.__SNAPSHOT_NOTE__}` : "";
+  $("#report-title").innerHTML = `<span class="t">${title}</span><span class="d">${y}.${String(mo).padStart(2, "0")}.${String(d).padStart(2, "0")} (${wd}) · ${s.now.slice(11, 16)} 기준${note}</span>`;
 }
 
 // ------------------------------------------------------------ market
@@ -64,7 +65,10 @@ async function loadMarket() {
   try {
     const m = await api("/api/market");
     const t = m.time || "";
-    $("#market-time").textContent = "IVSA0070" + (t.length >= 12 ? ` · ${t.slice(8, 10)}:${t.slice(10, 12)}` : t ? ` · ${ymd(t.slice(0, 8))}` : "");
+    // 자료 출처: KB OpenAPI가 막힌 날(해외 서버 등)에는 서버가 네이버 증권으로 대신 만든다 -> 화면 위에 표시
+    const naive = m.source === "naver";
+    const hm = t.length >= 12 ? ` · ${t.slice(8, 10)}:${t.slice(10, 12)}` : t ? ` · ${ymd(t.slice(0, 8))}` : "";
+    $("#market-time").innerHTML = naive ? `<span class="src-note">네이버 증권 대체</span>${hm}` : "IVSA0070" + hm;
     $("#indices").innerHTML = m.indices.map((i) => `
       <div class="index"><div class="n">${esc(i.name)}</div>
       <div class="v ${cls(i.change)}">${fmt(i.value, 2)}</div>
@@ -97,14 +101,17 @@ async function loadMarket() {
     const scaleNote = (k) => BAR_SCALE[k] >= 10000 ? `${BAR_SCALE[k] / 10000}조` : `${fmt(BAR_SCALE[k])}억`;
     const col = (title, key, rows) => `<div><h3>${title} <span class="scale-note">막대 기준 ${scaleNote(key)}</span></h3>
       <div class="pgm">${barRows(rows, key, main, BAR_SCALE[key])}</div></div>`;
+    // 네이버 자료에는 옵션 수급이 없다 -> 값이 있는 칸만 그린다 (빈 칸 '-\'만 늘어놓지 않게)
+    const hasFut = big3.some((i) => i.futures != null);
+    const hasOpt = big3.some((i) => i.call != null || i.put != null);
     $("#investors").innerHTML = m.investors.length ? `
       <div class="inv-group"><h4>현물</h4><div class="inv-cols two">${col("코스피", "kospi", spot)}${col("코스닥", "kosdaq", spot)}</div></div>
       <div class="inv-group"><h4>선물 · 옵션 (KOSPI200)</h4>
-        ${big3.every((i) => !i.futures && !i.call && !i.put)
+        ${!hasFut && !hasOpt
           ? `<p class="muted">선물·옵션 수급은 장 마감 약 1시간 뒤 KB에서 초기화되어, 지금은 표시할 값이 없습니다.</p>`
-          : `${col("선물", "futures", big3)}
-        <div class="inv-cols pair">${col("콜옵션", "call", big3)}${col("풋옵션", "put", big3)}</div>`}</div>
-      <p class="muted">IVSA0070 투자자별 매매동향 · 단위 억원</p>` : `<div class="empty">수급 데이터 없음</div>`;
+          : `${hasFut ? col("선물", "futures", big3) : ""}
+        ${hasOpt ? `<div class="inv-cols pair">${col("콜옵션", "call", big3)}${col("풋옵션", "put", big3)}</div>` : ""}`}</div>
+      <p class="muted">${naive ? "네이버 증권 · 투자자별 매매동향 (현물·선물, 억원) · 옵션 수급은 없음" : "IVSA0070 투자자별 매매동향 · 단위 억원"}</p>` : `<div class="empty">수급 데이터 없음</div>`;
   } catch (e) { fail($("#indices"), e); }
 }
 
@@ -667,7 +674,8 @@ if (new URLSearchParams(location.search).has("report") || window.__SNAPSHOT__) d
 if (window.__SNAPSHOT__) {
   // 텔레그램으로 보낸 스냅샷 파일: 서버 없이 내장 데이터로 동작
   const b = $("#snapshot-banner");
-  b.textContent = `스냅샷 · ${window.__SNAPSHOT_TIME__} 기준 데이터입니다 (실시간 아님)`;
+  b.textContent = `스냅샷 · ${window.__SNAPSHOT_TIME__} 기준 데이터입니다 (실시간 아님)`
+    + (window.__SNAPSHOT_NOTE__ ? ` · ${window.__SNAPSHOT_NOTE__}` : "");
   b.hidden = false;
 }
 function refreshFast() { loadStatus().catch(() => {}); loadQuote(); loadMarket(); loadFutures(); loadOrders(); loadPower(); }
