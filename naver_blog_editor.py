@@ -503,6 +503,57 @@ def publish(page, scope, category: str, private: bool = True, debug_dir: Path | 
     return result
 
 
+def probe(ctx, blog_id: str, category: str, debug_dir: Path | None = None) -> dict:
+    """발행하지 않고 에디터 요소가 다 잡히는지만 확인한다 (회사 PC 첫 점검용).
+
+    발행 패널을 열어 카테고리·비공개 라디오까지 눌러 보고 **최종 발행은 누르지 않는다**.
+    """
+    page, scope = open_editor(ctx, blog_id, debug_dir)
+    res: dict = {}
+    res["제목 칸"] = first_visible(scope, S["TITLE"], 8_000) is not None
+    res["본문 칸"] = first_visible(scope, S["TEXT"], 8_000) is not None
+    res["사진 버튼"] = find(page, scope, S["IMAGE_BUTTON"], 8_000) is not None
+    res["링크 버튼"] = find(page, scope, S["LINK_BUTTON"], 5_000) is not None
+    open_btn = find(page, scope, S["PUBLISH_OPEN"], 10_000)
+    res["발행 버튼"] = open_btn is not None
+    res["발행 패널"] = False
+    res["카테고리 목록"] = False
+    res[f"카테고리 '{category}'"] = False
+    res["비공개 라디오"] = False
+    res["비공개 선택 확인"] = False
+    res["최종 발행 버튼"] = False
+    if open_btn is not None:
+        open_btn.click()
+        res["발행 패널"] = find(page, scope, S["PUBLISH_LAYER"], 10_000) is not None
+        page.wait_for_timeout(700)
+        cat_btn = find(page, scope, S["CATEGORY_OPEN"], 6_000)
+        res["카테고리 목록"] = cat_btn is not None
+        if cat_btn is not None:
+            cat_btn.click()
+            page.wait_for_timeout(500)
+            item = _find_category(page, scope, category)
+            res[f"카테고리 '{category}'"] = item is not None
+            if item is not None:
+                try:
+                    item.click()
+                except Exception:
+                    pass
+                page.wait_for_timeout(300)
+        for root in (scope, page):
+            try:
+                if root.locator("#open_private").count():
+                    res["비공개 라디오"] = True
+                    root.evaluate("document.querySelector('#open_private').click()")
+                    break
+            except Exception:
+                continue
+        page.wait_for_timeout(400)
+        res["비공개 선택 확인"] = _private_selected(page, scope)
+        res["최종 발행 버튼"] = find(page, scope, S["PUBLISH_CONFIRM"], 6_000) is not None
+        print("  ※ 최종 발행은 누르지 않았습니다 (확인만)")
+    return res
+
+
 # ---------------------------------------------------------------- 글쓰기 전체
 def write_post(ctx, blog_id: str, blocks: list[str], title: str, category: str,
                private: bool = True, debug_dir: Path | None = None) -> dict:

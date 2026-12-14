@@ -6,6 +6,7 @@
   python naver_blog_auto.py                # 지금 시각으로 오전/오후를 스스로 고른다
   python naver_blog_auto.py --mode pm      # 강제로 장마감 체크
   python naver_blog_auto.py --login        # 회사 PC에서 딱 1번: 네이버 로그인 창을 띄운다
+  python naver_blog_auto.py --check-editor # 발행하지 않고 에디터 화면이 잡히는지만 점검
   python naver_blog_auto.py --dry-run      # 캡처만 만들고 발행하지 않는다 (미리보기)
   python naver_blog_auto.py --force        # 오늘 이미 발행했어도 다시 올린다 (시험용)
 
@@ -186,6 +187,37 @@ def _close(ctx, pw) -> None:
         pass
 
 
+
+def check_editor() -> int:
+    """발행하지 않고 에디터 요소만 점검한다 (회사 PC에서 --login 뒤 한 번 돌려 보면 좋다)."""
+    import naver_blog_editor as editor
+    from playwright.sync_api import sync_playwright
+
+    import naver_blog_browser as bb
+
+    say("네이버 블로그 에디터 점검 (발행하지 않습니다)")
+    with sync_playwright() as pw:
+        ctx = bb.launch_profile(pw, profile_dir(), headless=False)
+        try:
+            if not editor.session_ok(ctx):
+                say("  로그인 세션이 없습니다 → 먼저 --login 을 실행해 주세요")
+                return 1
+            res = editor.probe(ctx, BLOG_ID, CATEGORY, debug_dir())
+        finally:
+            try:
+                ctx.close()
+            except Exception:
+                pass
+    for key, ok in res.items():
+        say(f"  {key:16} {'✅' if ok else '❌'}")
+    bad = [k for k, v in res.items() if not v]
+    if bad:
+        say(f"  확인 실패: {', '.join(bad)} — 같은 폴더 debug\\ 의 화면·HTML 을 보면 어디가 달라졌는지 알 수 있습니다")
+        return 1
+    say("  모두 정상입니다 — 자동 발행이 그대로 돌아갑니다")
+    return 0
+
+
 def login_wait(minutes: int = 15) -> int:
     """로그인 창을 띄우고, 로그인이 끝나 세션이 저장될 때까지 기다린다 (회사 PC에서 1회)."""
     import naver_blog_editor as editor
@@ -221,6 +253,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mode", choices=("am", "pm"), help="am=오전 데일리, pm=장마감 체크 (기본: 실행 시각)")
     ap.add_argument("--date", help="YYYY-MM-DD (기본: 오늘)")
     ap.add_argument("--login", action="store_true", help="로그인 창을 열어 세션을 저장한다 (회사 PC에서 1회)")
+    ap.add_argument("--check-editor", action="store_true", help="발행하지 않고 에디터 화면이 잡히는지만 점검한다")
     ap.add_argument("--force", action="store_true", help="오늘 이미 발행했어도 다시 올린다")
     ap.add_argument("--dry-run", action="store_true", help="캡처만 만들고 발행하지 않는다")
     ap.add_argument("--headed", action="store_true", help="브라우저 창을 띄워서 실행 (동작 확인용)")
@@ -229,6 +262,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.login:
         return login_wait()
+    if args.check_editor:
+        return check_editor()
 
     date = datetime.now(KST)
     if args.date:
