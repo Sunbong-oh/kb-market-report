@@ -188,9 +188,11 @@ def _insert(page, text: str) -> bool:
 
 
 def _body_text(scope) -> str:
+    """에디터 문서 전체의 글자 (제목 포함). 어느 컨테이너가 잡히든 한 번에 읽는다."""
     try:
         return scope.evaluate("""() => {
-          const root = document.querySelector('.se-component-content') || document.body;
+          const root = ['.se-main-container', '.se-editor', '.se-component-content']
+            .map(s => document.querySelector(s)).find(Boolean) || document.body;
           return (root.innerText || '').replace(/\\s+/g, ' ');
         }""")
     except Exception:
@@ -379,6 +381,31 @@ def _find_category(page, scope, name: str):
     return None
 
 
+def _private_selected(page, scope) -> bool:
+    """발행 패널에서 '비공개'가 실제로 선택됐는지 (라디오 checked 또는 선택 표시)."""
+    js = """() => {
+      const r = document.querySelector('#open_private') ||
+                [...document.querySelectorAll('input[type=radio]')].find(
+                  i => /private/i.test(i.value || '') || /private/i.test(i.id || ''));
+      if (r) return !!r.checked;
+      // 라디오가 아닌 버튼형이면 '비공개' 라벨 요소가 선택 표시를 갖는지 본다
+      const el = [...document.querySelectorAll('label, button, li, a')]
+        .filter(e => (e.innerText || '').trim() === '비공개')
+        .find(e => e.getClientRects().length);
+      if (!el) return false;
+      return /selected|checked|active|on/i.test(el.className || '') ||
+             el.getAttribute('aria-checked') === 'true' ||
+             el.getAttribute('aria-selected') === 'true';
+    }"""
+    for root in (scope, page):
+        try:
+            if root.evaluate(js):
+                return True
+        except Exception:
+            continue
+    return False
+
+
 def publish(page, scope, category: str, private: bool = True, debug_dir: Path | None = None) -> dict:
     open_btn = find(page, scope, S["PUBLISH_OPEN"], 15_000)
     if open_btn is None:
@@ -432,11 +459,15 @@ def publish(page, scope, category: str, private: bool = True, debug_dir: Path | 
                     clicked = True
                 except Exception:
                     pass
-        result["private"] = clicked
         page.wait_for_timeout(400)
-        if not clicked:
-            print("  비공개 설정을 누르지 못했습니다", file=sys.stderr)
-            _dump(page, scope, debug_dir, "private")
+        # 실제로 비공개가 선택됐는지 확인한다. 확인이 안 되면 발행하지 않는다 —
+        # 발행 패널의 기본값이 '전체공개'라서, 잘못 누르면 글이 공개로 올라간다.
+        result["private"] = _private_selected(page, scope)
+        if not result["private"]:
+            say = "  비공개 설정을 확인하지 못했습니다 → 발행하지 않습니다 (기본값이 전체공개입니다)"
+            print(say, file=sys.stderr)
+            _dump(page, scope, debug_dir, "private-unconfirmed")
+            raise RuntimeError("비공개 설정 확인 실패 — 공개로 올라가지 않게 발행을 멈췄습니다")
 
     confirm = find(page, scope, S["PUBLISH_CONFIRM"], 10_000)
     if confirm is None:
@@ -512,6 +543,14 @@ def write_post(ctx, blog_id: str, blocks: list[str], title: str, category: str,
         started = True
 
     page.wait_for_timeout(500)
+    # 빈 글·잘린 글이 비공개로라도 올라가지 않게 확인하고 발행한다
+    body = _body_text(scope)
+    if len(body.strip()) < 20:
+        _dump(page, scope, debug_dir, "body-empty")
+        raise RuntimeError(f"본문이 비어 있습니다({len(body.strip())}자) — 발행하지 않았습니다")
+    if len(blocks) > 6 and body.count(" ") < 5:
+        _dump(page, scope, debug_dir, "body-short")
+        raise RuntimeError("본문이 거의 들어가지 않았습니다 — 발행하지 않았습니다")
     result = publish(page, scope, category, private, debug_dir)
     result.update({"title": title, "blocks": len(blocks)})
     return result
