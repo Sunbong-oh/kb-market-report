@@ -631,18 +631,19 @@ def _first_sentence(text: str, limit: int = 220) -> str:
     return out[:limit].strip()
 
 
-def build_plan(mode: str, date: datetime, out_dir: Path, headless: bool = True) -> dict | None:
-    """글 하나를 만들 재료를 준비한다. 휴장일·자료 없음이면 None (그때는 발행하지 않는다)."""
+def build_plan(mode: str, date: datetime, out_dir: Path, headless: bool = True, pw=None) -> dict | None:
+    """글 하나를 만들 재료를 준비한다. 휴장일·자료 없음이면 None (그때는 발행하지 않는다).
+
+    pw 를 주면 그 Playwright 인스턴스를 쓴다(한 프로세스에서 두 번 띄우지 않게).
+    """
+    import naver_blog_browser as bb
     from playwright.sync_api import sync_playwright
 
-    import naver_blog_browser as bb
-
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
     label = "오전 데일리" if mode == "am" else "장마감 체크"
     title = f"{date:%Y.%m.%d} {label}"
     print(f"[재료] {title}")
 
+    # 브라우저를 띄우기 전에 자료부터 확인한다 (휴장일이면 여기서 끝)
     if mode == "am" and not am_ready(date):
         print("  오늘자 오전 데일리 자료가 없습니다 (미국 휴장일이거나 아직 안 올라옴) → 발행하지 않습니다")
         return None
@@ -650,11 +651,17 @@ def build_plan(mode: str, date: datetime, out_dir: Path, headless: bool = True) 
         print("  오늘자 장마감 리포트가 없습니다 (국내 휴장일이거나 아직 안 올라옴) → 발행하지 않습니다")
         return None
 
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    own_pw = pw is None
+    if own_pw:
+        pw = sync_playwright().start()
+
     shots: list[Path] = []
     meta: dict = {}
     gif: Path | None = None
-    with sync_playwright() as pw:
-        browser = bb.launch(pw, headless=headless)
+    browser = bb.launch(pw, headless=headless)
+    try:
         ctx = browser.new_context(viewport={"width": SHOT_WIDTH, "height": 1000},
                                   device_scale_factor=2, color_scheme="light",
                                   locale="ko-KR", timezone_id="Asia/Seoul")
@@ -681,8 +688,16 @@ def build_plan(mode: str, date: datetime, out_dir: Path, headless: bool = True) 
             # GIF 가 없으면 정적 교차차트라도 넣는다 (같이 넣지는 않는다 — 예전 지시)
             if not gif:
                 shots += [Path(p) for p in meta.get("cross") or [] if Path(p).exists()]
-        ctx.close()
-        browser.close()
+    finally:
+        try:
+            browser.close()
+        except Exception:
+            pass
+        if own_pw:
+            try:
+                pw.stop()
+            except Exception:
+                pass
 
     if not shots and not gif:
         print("  캡처를 하나도 못 했습니다 → 발행하지 않습니다")

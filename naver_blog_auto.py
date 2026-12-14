@@ -122,30 +122,34 @@ def run(mode: str | None = None, date: datetime | None = None, force: bool = Fal
             say(f"   이미 발행한 글입니다 ({prev.get('at')} · {prev.get('url')}) → 건너뜁니다")
             return 0
 
-    # 로그인부터 확인한다 (발행할 수 없는 날 캡처부터 하는 헛수고를 하지 않게)
+    # 로그인부터 확인한다 (발행할 수 없는 날 캡처부터 하는 헛수고를 하지 않게).
+    # Playwright 인스턴스는 한 번만 띄워 캡처·발행에 함께 쓴다.
     ctx = None
-    pw_ctx = None
+    pw = sync_playwright().start()
     if not dry_run:
-        pw_ctx = sync_playwright().start()
-        ctx = bb.launch_profile(pw_ctx, profile_dir(), headless=not headed)
+        try:
+            ctx = bb.launch_profile(pw, profile_dir(), headless=not headed)
+        except Exception:
+            _close(None, pw)
+            raise
         if not editor.session_ok(ctx):
             say("   네이버 로그인 세션이 없습니다 → 발행하지 않고 끝냅니다.")
             say(f"   회사 PC에서 딱 한 번만 해 주세요:  python \"{Path(__file__).resolve()}\" --login")
             say(f"   (전용 프로필: {profile_dir()} — 한 번 로그인하면 그 뒤로는 계속 유지됩니다)")
-            _close(ctx, pw_ctx)
+            _close(ctx, pw)
             return 0
 
     shots_root = state_dir() / "shots"
     content.cleanup(shots_root)
     out_dir = shots_root / f"{date:%Y-%m-%d}-{mode}"
     try:
-        plan = content.build_plan(mode, date, out_dir, headless=not headed)
+        plan = content.build_plan(mode, date, out_dir, headless=not headed, pw=pw)
     except Exception:
-        _close(ctx, pw_ctx)
+        _close(ctx, pw)
         raise
     if not plan:
         say("   발행할 자료가 없습니다 (휴장일이거나 아직 자료가 안 올라옴) → 정상 종료")
-        _close(ctx, pw_ctx)
+        _close(ctx, pw)
         return 0
     say(f"   재료 {len(plan['images'])}개 · 블록 {len(plan['blocks'])}개 · 제목 {plan['title']}")
 
@@ -154,6 +158,7 @@ def run(mode: str | None = None, date: datetime | None = None, force: bool = Fal
             kind, _, value = b.partition(":")
             say(f"     [{kind}] {value[:90]}")
         say("   --dry-run 이므로 발행하지 않았습니다")
+        _close(ctx, pw)
         return 0
 
     try:
@@ -161,10 +166,10 @@ def run(mode: str | None = None, date: datetime | None = None, force: bool = Fal
                                    private=True, debug_dir=debug_dir())
     except editor.LoginRequired:
         say("   글쓰기 화면이 로그인으로 넘어갔습니다 → 다시 --login 이 필요합니다")
-        _close(ctx, pw_ctx)
+        _close(ctx, pw)
         return 0
     finally:
-        _close(ctx, pw_ctx)
+        _close(ctx, pw)
 
     write_marker(date, mode, {"url": result.get("url", ""), "log_no": result.get("log_no"),
                               "category": result.get("category"), "private": result.get("private")})
