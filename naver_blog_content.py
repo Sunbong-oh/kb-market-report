@@ -177,11 +177,14 @@ CLIP_JS = """([sels, pad]) => {
     if (box.height > 0 && box.width > 0) rects.push(box);   // 숨긴 요소(높이 0)는 빼야 좌표가 안 망가진다
   });
   if (!rects.length) return null;
+  const docH = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
   const top = Math.min(...rects.map(r => r.top)) + window.scrollY - pad;
   const bottom = Math.max(...rects.map(r => r.bottom)) + window.scrollY + pad;
-  return {x: 0, y: Math.max(0, Math.round(top)),
-          width: Math.ceil(document.documentElement.clientWidth),
-          height: Math.max(40, Math.round(bottom - top))};
+  const y = Math.max(0, Math.round(top));
+  const w = Math.ceil(document.documentElement.clientWidth);
+  // 페이지 밖으로 넘치는 clip 은 screenshot 이 실패한다 → 페이지 안으로 자른다
+  const height = Math.max(40, Math.min(Math.round(bottom - top), docH - y));
+  return {x: 0, y: y, width: w, height: height};
 }"""
 
 HIDE = {
@@ -352,7 +355,7 @@ def _capture_strong(page, day: str, market: str, out: Path, name: str) -> list[P
         el = el.nextElementSibling;
       }
       if (!cards.length) return {found: false};
-      const r1 = head.getBoundingClientRect(), r2 = cards[cards.length - 1].getBoundingClientRect();
+      const r1 = head.getBoundingClientRect();
       const top = r1.top + window.scrollY - 6;
       const bottom = Math.max(...cards.map(c => c.getBoundingClientRect().bottom + window.scrollY)) + 6;
       return {found: true, box: {x: 0, y: Math.max(0, Math.round(top)),
