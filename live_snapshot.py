@@ -29,6 +29,7 @@ from pathlib import Path
 import httpx
 
 from market_issues import market_issues
+import sector_alert
 
 ROOT = Path(__file__).resolve().parent
 URL = "http://127.0.0.1:8000"
@@ -713,6 +714,10 @@ def main() -> None:
                 earnings_tick(t)
             except Exception as e:
                 print(hm, "실적 감시 실패:", type(e).__name__, e, flush=True)
+            try:  # 섹터 급변동 알림 (09:05~15:20 1분마다, 같은 업종은 하루 한 번)
+                sector_alert.tick(t)
+            except Exception as e:
+                print(hm, "섹터 급변동 감시 실패:", type(e).__name__, e, flush=True)
             if t.weekday() >= 5 or not (START <= hm <= END):
                 if proc:  # 장 끝: 서버를 내렸다가 다음 날 새로 띄운다 (KB 접속 토큰도 새로)
                     proc.terminate()
