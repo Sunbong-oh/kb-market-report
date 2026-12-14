@@ -1,8 +1,11 @@
 """섹터 급변동 알림 (장중, 늘 떠 있는 실시간 수급 작업 live_snapshot.py 가 1분마다 부른다).
 
 네이버 증권 업종 등락률(약 80개 업종)을 읽어 갑자기 크게 움직이는 업종을 찾고,
-그 업종 주도주의 오늘 기사·공시와 시장 전체 흐름을 묶어 '왜 움직이는지'를 텔레그램으로 한 번 알린다.
-AI 해설 없이 규칙만 쓴다 (2026-12-14 사용자 요청: 바이오 급등 때 이유를 바로 받아 보고 싶다).
+텔레그램으로 알린다. 알림이 먼저, 이유는 뒤에 (2026-12-14 사용자 요청: 급변동이 생기면 알림부터 주고 이유를 찾아라).
+  1단계 알림: 감지하자마자 업종 등락률·많이 움직인 종목만 담아 바로 보낸다.
+  2단계 이유: 주도주의 기사·공시와 시장 전체 흐름을 묶어 '왜 움직이는지'를 이어서 보낸다.
+  이유를 못 찾으면 RECHECK(10분·20분) 뒤 다시 찾아, 찾으면 '이유 추가'를 보낸다 (기사는 주가보다 늦게 나오는 일이 많다).
+AI 해설 없이 규칙만 쓴다.
 
 잡는 기준 (09:05~15:20, 종목 수 MIN_STOCKS 이상인 업종):
   · 급변: 약 5분 사이 업종 등락률이 JUMP_PP(%p) 넘게 바뀌고, 지금 등락률이 JUMP_MIN(%) 이상
@@ -301,12 +304,26 @@ def explain(sector: dict, sectors: list[dict], mkt: dict, t: datetime) -> dict:
             "market_wide": market_wide, "specific": specific, "verdict": verdict, "market_heads": market_heads[:2]}
 
 
-def message(e: dict, mkt: dict, t: datetime) -> str:
+def quick_message(h: dict, mkt: dict, t: datetime, movers: list[dict]) -> str:
+    """1단계: 감지하자마자 보내는 짧은 알림 (이유는 아직)."""
+    up = h["rate"] >= 0
+    cnt = f"{h['rise']}상승/{h['fall']}하락" if up else f"{h['fall']}하락/{h['rise']}상승"
+    lines = [f"🚨 [섹터 급변동] {h['name']} {'급등' if up else '급락'} ({t:%H:%M})",
+             f"- {h['name']} {h['rate']:+.2f}% ({h['total']}종목 중 {cnt}) · {h['trigger']}",
+             f"- 코스피 {mkt['KOSPI']['rate']:+.2f}%, 코스닥 {mkt['KOSDAQ']['rate']:+.2f}%"]
+    if movers:
+        lines.append("- 많이 움직인 종목: " + ", ".join(f"{m['name']} {m['chg']:+.1f}%" for m in movers))
+    lines.append("→ 이유 찾는 중, 곧 이어서 보냅니다.")
+    return "\n".join(lines)
+
+
+def message(e: dict, mkt: dict, t: datetime, head: str = "이유", at: datetime | None = None) -> str:
+    """2단계: 이유 (head: '이유' · '이유 추가'). t 는 1단계 알림 시각, at 은 시세를 읽은 시각(기본 t)."""
     s = e["sector"]
     up = s["rate"] >= 0
     arrow = "강세" if up else "약세"
     cnt = f"{s['rise']}상승/{s['fall']}하락" if up else f"{s['fall']}하락/{s['rise']}상승"
-    lines = [f"[섹터 급변동] {s['name']} {arrow} ({t:%H:%M})", "",
+    lines = [f"[섹터 급변동 · {head}] {s['name']} {arrow} ({t:%H:%M} 알림)", "",
              "■ 시세 (네이버 업종 등락률)",
              f"- {s['name']} {s['rate']:+.2f}% ({s['total']}종목 중 {cnt}) · {s['trigger']}",
              f"- 코스피 {mkt['KOSPI']['price']} ({mkt['KOSPI']['rate']:+.2f}%), 코스닥 {mkt['KOSDAQ']['price']} ({mkt['KOSDAQ']['rate']:+.2f}%)"]
@@ -331,8 +348,11 @@ def message(e: dict, mkt: dict, t: datetime) -> str:
         lines.append("- 주도주 관련 새 기사·공시 없음")
     if e["words"]:
         lines.append("- 여러 주도주 기사에 함께 나온 낱말: " + ", ".join(e["words"]))
-    lines += ["", "■ 판단", e["verdict"], "",
-              f"출처: 네이버 증권 업종·종목 시세({t:%H:%M}), 종목 뉴스·공시. 규칙으로 고른 자동 알림이며, 투자 판단의 책임은 본인에게 있습니다."]
+    lines += ["", "■ 판단", e["verdict"]]
+    if e.get("retry"):
+        lines.append(e["retry"])
+    lines += ["",
+              f"출처: 네이버 증권 업종·종목 시세({(at or t):%H:%M}), 종목 뉴스·공시. 규칙으로 고른 자동 알림이며, 투자 판단의 책임은 본인에게 있습니다."]
     return "\n".join(lines)
 
 
@@ -371,36 +391,86 @@ def save_state(today: str, sent: set[str]) -> None:
 
 _hist: list[tuple[datetime, dict]] = []
 _last = {"min": ""}
+# 이유를 못 찾은 업종: 기사는 주가보다 늦게 나오는 일이 많아 RECHECK 분 뒤 다시 찾아 본다
+RECHECK = (10, 20)
+REASON_END = "15:40"
+_pending: list[dict] = []   # {"sector", "alert": 알림 시각, "due": [다시 볼 시각...]}
+
+
+def movers_of(h: dict) -> list[dict]:
+    try:
+        st = [x for x in fetch_stocks(h["no"]) if (x["chg"] > 0) == (h["rate"] >= 0)]
+    except Exception:
+        return []
+    return sorted(st, key=lambda x: abs(x["chg"]), reverse=True)[:3]
+
+
+def recheck(t: datetime, sectors: list[dict], mkt: dict, send: bool) -> None:
+    """이유를 못 찾았던 업종을 다시 찾아, 찾으면 '이유 추가'를 보낸다. 끝까지 못 찾으면 그렇다고 한 번 알린다."""
+    for p in list(_pending):
+        if not p["due"] or t < p["due"][0]:
+            continue
+        p["due"].pop(0)
+        cur = next((s for s in sectors if s["name"] == p["sector"]["name"]), None)
+        sec = {**p["sector"], **(cur or {})}
+        e = explain(sec, sectors, mkt, t)
+        if e["specific"]:
+            out = message(e, mkt, p["alert"], head="이유 추가", at=t)
+            _pending.remove(p)
+        elif not p["due"]:
+            out = (f"[섹터 급변동 · 이유 추가] {sec['name']} ({p['alert']:%H:%M} 알림)\n"
+                   f"- 지금 {sec['rate']:+.2f}%. {RECHECK[-1]}분 동안 업종만의 기사·공시를 못 찾았습니다.\n"
+                   f"- 판단: {e['verdict']}")
+            _pending.remove(p)
+        else:
+            continue
+        print(t.strftime("%H:%M"), "섹터 이유 추가:", sec["name"], flush=True)
+        telegram(out) if send else print(out, "\n", flush=True)
 
 
 def tick(t: datetime | None = None, send: bool = True) -> list[str]:
     """live_snapshot.py 가 1분마다 부른다. 보낸(send=False 면 보냈을) 업종 이름을 돌려준다."""
     t = t or now()
     hm, today = t.strftime("%H:%M"), t.strftime("%Y%m%d")
-    if t.weekday() >= 5 or not (START <= hm <= END) or _last["min"] == today + hm:
+    _pending[:] = [p for p in _pending if p["alert"].date() == t.date()]
+    if t.weekday() >= 5 or not (START <= hm <= REASON_END) or _last["min"] == today + hm:
         return []
     _last["min"] = today + hm
     mkt = fetch_market()
-    if not mkt["open"]:   # 휴장일
+    if not mkt["open"] and hm <= END:   # 휴장일 (15:30 뒤에는 장 마감이라 이유 다시 찾기만 한다)
         return []
     sectors = fetch_sectors()
     _hist[:] = [(ts, r) for ts, r in _hist if (t - ts).total_seconds() < 900 and ts.date() == t.date()]
     sent = load_state(today) if send else set()
-    hits = detect(sectors, _hist, mkt["avg"], sent, t)
+    hits = detect(sectors, _hist, mkt["avg"], sent, t) if hm <= END else []
     _hist.append((t, {s["name"]: s["rate"] for s in sectors}))
-    done = []
+    # 1단계: 알림부터 (이유 찾기는 기사·공시를 여러 번 받아야 해서 10초 넘게 걸린다)
     for h in hits:
-        e = explain(h, sectors, mkt, t)
-        text = message(e, mkt, t)
         print(hm, "섹터 급변동:", h["name"], f"{h['rate']:+.2f}%", h["trigger"], flush=True)
+        text = quick_message(h, mkt, t, movers_of(h))
         if not send:
             print(text, "\n", flush=True)
-        else:
-            sent.add(h["name"])
-            save_state(today, sent)   # 먼저 기록: 보내기가 늦게 성공해도 같은 날 두 번 가지 않게
-            telegram(text)
-        done.append(h["name"])
-    return done
+            continue
+        sent.add(h["name"])
+        save_state(today, sent)   # 먼저 기록: 보내기가 늦게 성공해도 같은 날 두 번 가지 않게
+        telegram(text)
+    # 2단계: 이유
+    for h in hits:
+        try:
+            e = explain(h, sectors, mkt, t)
+        except Exception as ex:
+            print(hm, "  이유 찾기 실패:", h["name"], type(ex).__name__, ex, flush=True)
+            e = None
+        if e is None or not e["specific"]:
+            due = [t + timedelta(minutes=m) for m in RECHECK]
+            _pending.append({"sector": h, "alert": t, "due": due})
+            if e is not None:
+                e["retry"] = f"→ {RECHECK[0]}분·{RECHECK[-1]}분 뒤 기사·공시를 다시 찾아 보고, 나오면 이어서 보냅니다."
+        if e is not None:
+            text = message(e, mkt, t)
+            telegram(text) if send else print(text, "\n", flush=True)
+    recheck(t, sectors, mkt, send)
+    return [h["name"] for h in hits]
 
 
 if __name__ == "__main__":

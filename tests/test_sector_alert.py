@@ -93,7 +93,7 @@ def test_explain_and_message(fake_naver):
     assert e["peers"] == ["소프트웨어"]
     assert [a["t"] for a in e["market_heads"]] == ["코스피 2% 반등 출발"]   # 시황 기사는 업종 재료가 아니라 시장 흐름 칸으로
     text = sa.message(e, MKT_UP, T)
-    assert "[섹터 급변동] 생물공학 강세 (09:37)" in text
+    assert text.startswith("[섹터 급변동 · 이유] 생물공학 강세 (09:37 알림)")
     assert "에이비엘바이오: 에이비엘바이오 \"ABL103" in text and "12/13 15:54" in text
     assert "출처: 네이버 증권" in text and len(text) < 4096   # 텔레그램 한 통
 
@@ -115,6 +115,61 @@ def test_tick_sends_once_and_records(tmp_path, monkeypatch, fake_naver):
     sa._last["min"] = ""
     assert sa.tick(T) == ["생물공학"]
     assert sa.tick(T + timedelta(minutes=1)) == []          # 같은 날 다시 안 보냄
-    assert len(sent) == 1
+    assert len(sent) == 2                                   # 알림 → 이유 두 통
+    assert sent[0].startswith("🚨 [섹터 급변동] 생물공학 급등 (09:37)") and "이유 찾는 중" in sent[0]
+    assert sent[1].startswith("[섹터 급변동 · 이유] 생물공학 강세 (09:37 알림)")
     assert sa.tick(datetime(2026, 12, 14, 15, 40, tzinfo=KST)) == []   # 장 끝난 뒤
     assert sa.tick(datetime(2026, 12, 13, 10, 0, tzinfo=KST)) == []    # 일요일
+
+
+def test_alert_goes_out_before_reason_search(tmp_path, monkeypatch, fake_naver):
+    """이유 찾기가 실패하거나 느려도 1단계 알림은 먼저 나간다."""
+    monkeypatch.setattr(sa, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(sa, "fetch_market", lambda: {**MKT_UP, "open": True})
+    monkeypatch.setattr(sa, "fetch_sectors", lambda: [sec("생물공학", 5.86, total=62, rise=44, fall=9)])
+    log = []
+    monkeypatch.setattr(sa, "telegram", lambda text: log.append(("send", text.splitlines()[0])) or True)
+
+    def slow_explain(*a, **k):
+        log.append(("explain", ""))
+        raise TimeoutError("naver")
+    monkeypatch.setattr(sa, "explain", slow_explain)
+    sa._hist.clear(); sa._pending.clear(); sa._last["min"] = ""
+    assert sa.tick(T) == ["생물공학"]
+    assert log[0][0] == "send" and log[0][1].startswith("🚨") and log[1] == ("explain", "")
+    assert len(sa._pending) == 1                            # 이유는 10분 뒤 다시 찾는다
+
+
+def test_recheck_sends_reason_when_news_appears(tmp_path, monkeypatch, fake_naver):
+    monkeypatch.setattr(sa, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(sa, "fetch_market", lambda: {**MKT_UP, "open": True})
+    monkeypatch.setattr(sa, "fetch_sectors", lambda: [sec("조선", 4.6, total=30, rise=25, fall=2)])
+    news = {"298380": [], "087010": []}
+    monkeypatch.setattr(sa, "stock_news", lambda code, cutoff: news[code])
+    monkeypatch.setattr(sa, "main_news", lambda cutoff: [])
+    sent = []
+    monkeypatch.setattr(sa, "telegram", lambda text: sent.append(text) or True)
+    sa._hist.clear(); sa._pending.clear(); sa._last["min"] = ""
+    sa.tick(T)
+    assert len(sent) == 2 and "10분·20분 뒤" in sent[1]
+    sa.tick(T + timedelta(minutes=5))                       # 아직 다시 볼 때가 아님
+    assert len(sent) == 2
+    news["087010"] = [{"t": "펩트론, 美 빅파마와 1조 기술이전", "o": "연합뉴스", "dt": "202612140945", "b": ""},
+                      {"t": "펩트론 기술수출 기대", "o": "뉴스1", "dt": "202612140946", "b": ""}]
+    news["298380"] = [{"t": "에이비엘바이오도 기술수출 협상", "o": "머니투데이", "dt": "202612140946", "b": ""}]
+    sa.tick(T + timedelta(minutes=10))
+    assert len(sent) == 3 and sent[2].startswith("[섹터 급변동 · 이유 추가] 조선")
+    assert "기술이전" in sent[2] and not sa._pending
+
+
+def test_recheck_gives_up_after_last_try(tmp_path, monkeypatch, fake_naver):
+    monkeypatch.setattr(sa, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(sa, "fetch_market", lambda: {**MKT_UP, "open": True})
+    monkeypatch.setattr(sa, "fetch_sectors", lambda: [sec("조선", 4.6, total=30, rise=25, fall=2)])
+    monkeypatch.setattr(sa, "stock_news", lambda code, cutoff: [])
+    sent = []
+    monkeypatch.setattr(sa, "telegram", lambda text: sent.append(text) or True)
+    sa._hist.clear(); sa._pending.clear(); sa._last["min"] = ""
+    for m in (0, 10, 20, 30):
+        sa.tick(T + timedelta(minutes=m))
+    assert len(sent) == 3 and "20분 동안 업종만의 기사·공시를 못 찾았습니다" in sent[2] and not sa._pending
