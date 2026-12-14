@@ -8,6 +8,10 @@
 같은 날 같은 이름이 둘 이상이면 그 파일들만 뒤에 종목코드(티커)를 붙인다.
 이미 받은 파일은 건너뛰고, 예전 배치(날짜 폴더·코드가 낀 이름)로 받은 파일은 새 이름으로 옮긴다.
 새로 받은 것만 '동기화 기록.txt' 에 적는다. 파이썬 표준 라이브러리만 쓴다.
+
+끝나고 네이버 블로그 자동 발행(naver_blog_auto.py)을 부른다 — 08:30 실행이면 오전 데일리,
+16:45 실행이면 장마감 체크를 비공개로 올린다. 그쪽이 실패해도 이 내려받기는 그대로 끝난다(try/except).
+블로그 발행을 잠시 끄려면 환경변수 NAVER_BLOG_AUTO=0.
 단독 실행: python sync_reports_to_pc.py
 """
 import tls_trust  # noqa: F401  (회사 PC 보안 장비 인증서: 윈도 인증서 저장소 사용)
@@ -137,7 +141,28 @@ def main() -> int:
     with open(root / "동기화 기록.txt", "a", encoding="utf-8") as f:
         f.write(f"[{stamp}] 새로 받음 {len(new)}개\n" + "".join(f"  - {x}\n" for x in new))
     print(f"새로 받음 {len(new)}개 → {root}")
+
+    publish_blog()
     return 0
+
+
+def publish_blog() -> None:
+    """네이버 블로그 자동 발행(오전 데일리·장마감 체크). 어떤 실패도 이 내려받기 작업을 깨지 않는다."""
+    if os.environ.get("NAVER_BLOG_AUTO", "1") == "0":
+        print("블로그 자동 발행: NAVER_BLOG_AUTO=0 이라 건너뜁니다")
+        return
+    try:
+        import naver_blog_auto
+    except Exception as exc:  # 파일이 아직 없거나(구 체크아웃) 임포트가 깨졌을 때
+        print(f"블로그 자동 발행 건너뜀: 모듈을 불러오지 못했습니다 ({type(exc).__name__}: {exc})")
+        return
+    try:
+        rc = naver_blog_auto.main([])   # 실행 시각으로 오전(08:30)/오후(16:45)를 스스로 고른다
+        print(f"블로그 자동 발행: 종료 코드 {rc}")
+    except Exception as exc:  # 발행 실패·로그인 필요 등은 여기서 멈춘다
+        print(f"블로그 자동 발행 실패(내려받기는 정상): {type(exc).__name__}: {exc}")
+        import traceback
+        traceback.print_exc()
 
 
 if __name__ == "__main__":
