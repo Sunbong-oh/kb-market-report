@@ -264,6 +264,35 @@ def add_spot(snap: dict, flows: dict, spot: dict) -> None:
     fut.setdefault("flow_date", now().strftime("%Y%m%d"))
 
 
+YF_NQ = "https://query1.finance.yahoo.com/v8/finance/chart/NQ=F?range=1d&interval=1m"
+
+
+def add_nq(snap: dict, t: datetime) -> None:
+    """나스닥 선물(CME@NQ) 당일 흐름 - 야후 NQ=F 1분봉에서 오늘(KST) 09:00~지금(최대 15:30)을 /api/indices/intraday 에 넣는다.
+    코스피·코스닥 미니차트와 같은 09:00~15:30 고정 축으로 그린다. 기준선(전일 종가) = KB 값 - 전일 대비 (야후 previousClose 와 같다).
+    야후가 안 되면 그대로 둔다(직전 스냅샷 값이 이어짐)."""
+    today, hm = t.strftime("%Y%m%d"), t.strftime("%H%M")
+    try:
+        res = httpx.get(YF_NQ, headers=NAVER_HEADERS, timeout=10).json()["chart"]["result"][0]
+        pts = []
+        for ts, c in zip(res["timestamp"], res["indicators"]["quote"][0]["close"]):
+            if c is None:
+                continue
+            k = datetime.fromtimestamp(ts, KST)
+            tm = k.strftime("%H%M")
+            if k.strftime("%Y%m%d") == today and "0900" <= tm <= min(hm, "1530"):
+                pts.append({"t": tm, "c": round(c, 2)})
+        cur = next((i for i in ((snap.get("/api/market") or {}).get("indices") or []) if i.get("id") == "CME@NQ"), None)
+        if cur and cur.get("value") is not None:
+            prev = round(cur["value"] - (cur.get("change") or 0), 2)
+        else:
+            prev = res["meta"].get("previousClose") or res["meta"].get("chartPreviousClose")
+        if len(pts) >= 2 and prev:
+            snap.setdefault("/api/indices/intraday", {})["CME@NQ"] = {"date": today, "prev_close": prev, "points": pts}
+    except Exception as e:
+        print("  나스닥 선물 분봉 못 받음", type(e).__name__, flush=True)
+
+
 # ---- KB 서버가 꺼졌을 때 대신 쓰는 값 (네이버·다음) ----
 # 2026-11-09 08:37~08:57 KB Open API 접속 시간 초과로 홈페이지 장중 수급이 통째로 멈췄다.
 # KB 가 /api/market 을 못 주면 직전 스냅샷을 바탕으로 지수(네이버 실시간)·지수 분봉(네이버 차트)·
@@ -788,6 +817,7 @@ def main() -> None:
                 if not fb:  # 대체 값일 때 선물 칸은 직전 KB 값이라 분 단위 기록에 넣지 않는다
                     record_flows(snap, flows, t)
                 add_spot(snap, flows, daum_spot(t))
+                add_nq(snap, t)  # 나스닥 선물 미니차트(야후 1분봉)
                 if not archived and t.strftime("%H%M") > "1546" and has_today(snap, today):
                     archived = save_archive(snap, t)
                 if not has_today(snap, today):

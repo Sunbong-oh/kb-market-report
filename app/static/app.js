@@ -117,7 +117,7 @@ async function loadMarket() {
 
 // ------------------------------------------------------------ index mini charts
 let intraday = {};
-const MINI_IDS = ["KGG01P", "QGG01P"];  // 미니차트는 코스피·코스닥만 (나스닥 선물·KOSPI200 선물은 수치만)
+const MINI_IDS = ["KGG01P", "QGG01P", "CME@NQ"];  // 미니차트: 코스피·코스닥·나스닥 선물(야후 1분봉, live_snapshot.add_nq). KOSPI200 선물은 수치만
 
 async function loadIntraday() {
   try { intraday = await api("/api/indices/intraday"); drawMinis(); } catch { /* 미니차트는 없어도 지수 카드는 유지 */ }
