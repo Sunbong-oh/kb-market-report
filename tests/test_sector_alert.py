@@ -82,6 +82,34 @@ def fake_naver(monkeypatch):
     monkeypatch.setattr(sa, "main_news", lambda cutoff: [])
 
 
+class FakeTelegram:
+    """보낸 메시지를 message_id 별로 기억한다. direct=False 면 GitHub 서버가 대신 보낸 것처럼 id 없이."""
+
+    def __init__(self, direct=True):
+        self.direct, self.msgs, self.sends, self.edits = direct, {}, [], []
+
+    def post(self, text):
+        self.sends.append(text)
+        if not self.direct:
+            return None
+        mid = len(self.sends)
+        self.msgs[mid] = text
+        return mid
+
+    def edit(self, mid, text):
+        self.edits.append(mid)
+        self.msgs[mid] = text
+        return True
+
+
+@pytest.fixture
+def tg(monkeypatch):
+    f = FakeTelegram()
+    monkeypatch.setattr(sa, "post", f.post)
+    monkeypatch.setattr(sa, "edit", f.edit)
+    return f
+
+
 MKT_UP = {"KOSPI": {"price": "5,148.26", "rate": 1.78}, "KOSDAQ": {"price": "730.10", "rate": 3.18}, "avg": 2.48}
 
 
@@ -93,7 +121,7 @@ def test_explain_and_message(fake_naver):
     assert e["peers"] == ["소프트웨어"]
     assert [a["t"] for a in e["market_heads"]] == ["코스피 2% 반등 출발"]   # 시황 기사는 업종 재료가 아니라 시장 흐름 칸으로
     text = sa.message(e, MKT_UP, T)
-    assert text.startswith("[섹터 급변동 · 이유] 생물공학 강세 (09:37 알림)")
+    assert text.startswith("🚨 [섹터 급변동] 생물공학 급등 (09:37)")
     assert "에이비엘바이오: 에이비엘바이오 \"ABL103" in text and "12/13 15:54" in text
     assert "출처: 네이버 증권" in text and len(text) < 4096   # 텔레그램 한 통
 
@@ -105,19 +133,19 @@ def test_verdict_market_only(fake_naver, monkeypatch):
     assert e["verdict"].startswith("업종만의 뚜렷한 재료는 아직 안 보임")
 
 
-def test_tick_sends_once_and_records(tmp_path, monkeypatch, fake_naver):
+def test_tick_sends_one_message_and_records(tmp_path, monkeypatch, fake_naver, tg):
     monkeypatch.setattr(sa, "STATE", tmp_path / "state.json")
     monkeypatch.setattr(sa, "fetch_market", lambda: {**MKT_UP, "open": True})
     monkeypatch.setattr(sa, "fetch_sectors", lambda: [sec("생물공학", 5.86, total=62, rise=44, fall=9)])
-    sent = []
-    monkeypatch.setattr(sa, "telegram", lambda text: sent.append(text) or True)
-    sa._hist.clear()
+    sa._hist.clear(); sa._pending.clear()
     sa._last["min"] = ""
     assert sa.tick(T) == ["생물공학"]
     assert sa.tick(T + timedelta(minutes=1)) == []          # 같은 날 다시 안 보냄
-    assert len(sent) == 2                                   # 알림 → 이유 두 통
-    assert sent[0].startswith("🚨 [섹터 급변동] 생물공학 급등 (09:37)") and "이유 찾는 중" in sent[0]
-    assert sent[1].startswith("[섹터 급변동 · 이유] 생물공학 강세 (09:37 알림)")
+    assert len(tg.sends) == 1                               # 텔레그램은 한 통
+    assert tg.sends[0].startswith("🚨 [섹터 급변동] 생물공학 급등 (09:37)") and "이유 찾는 중" in tg.sends[0]
+    assert tg.edits == [1]                                  # 이유는 같은 메시지에 고쳐 써 넣음
+    assert tg.msgs[1].startswith("🚨 [섹터 급변동] 생물공학 급등 (09:37)") and "■ 판단" in tg.msgs[1]
+    assert "이유 찾는 중" not in tg.msgs[1]
     assert sa.tick(datetime(2026, 12, 14, 15, 40, tzinfo=KST)) == []   # 장 끝난 뒤
     assert sa.tick(datetime(2026, 12, 13, 10, 0, tzinfo=KST)) == []    # 일요일
 
@@ -128,7 +156,8 @@ def test_alert_goes_out_before_reason_search(tmp_path, monkeypatch, fake_naver):
     monkeypatch.setattr(sa, "fetch_market", lambda: {**MKT_UP, "open": True})
     monkeypatch.setattr(sa, "fetch_sectors", lambda: [sec("생물공학", 5.86, total=62, rise=44, fall=9)])
     log = []
-    monkeypatch.setattr(sa, "telegram", lambda text: log.append(("send", text.splitlines()[0])) or True)
+    monkeypatch.setattr(sa, "post", lambda text: log.append(("send", text.splitlines()[0])) or 7)
+    monkeypatch.setattr(sa, "edit", lambda mid, text: log.append(("edit", mid)) or True)
 
     def slow_explain(*a, **k):
         log.append(("explain", ""))
@@ -137,39 +166,67 @@ def test_alert_goes_out_before_reason_search(tmp_path, monkeypatch, fake_naver):
     sa._hist.clear(); sa._pending.clear(); sa._last["min"] = ""
     assert sa.tick(T) == ["생물공학"]
     assert log[0][0] == "send" and log[0][1].startswith("🚨") and log[1] == ("explain", "")
-    assert len(sa._pending) == 1                            # 이유는 10분 뒤 다시 찾는다
+    assert len(log) == 2                                    # 이유가 없으니 고쳐 쓰지 않음
+    assert len(sa._pending) == 1 and sa._pending[0]["msg"] == 7   # 이유는 10분 뒤 다시 찾아 같은 메시지에
 
 
-def test_recheck_sends_reason_when_news_appears(tmp_path, monkeypatch, fake_naver):
+def test_recheck_adds_reason_to_same_message(tmp_path, monkeypatch, fake_naver, tg):
     monkeypatch.setattr(sa, "STATE", tmp_path / "state.json")
     monkeypatch.setattr(sa, "fetch_market", lambda: {**MKT_UP, "open": True})
     monkeypatch.setattr(sa, "fetch_sectors", lambda: [sec("조선", 4.6, total=30, rise=25, fall=2)])
     news = {"298380": [], "087010": []}
     monkeypatch.setattr(sa, "stock_news", lambda code, cutoff: news[code])
     monkeypatch.setattr(sa, "main_news", lambda cutoff: [])
-    sent = []
-    monkeypatch.setattr(sa, "telegram", lambda text: sent.append(text) or True)
     sa._hist.clear(); sa._pending.clear(); sa._last["min"] = ""
     sa.tick(T)
-    assert len(sent) == 2 and "10분·20분 뒤" in sent[1]
+    assert len(tg.sends) == 1 and "10분·20분 뒤" in tg.msgs[1] and "이 메시지에 덧붙입니다" in tg.msgs[1]
     sa.tick(T + timedelta(minutes=5))                       # 아직 다시 볼 때가 아님
-    assert len(sent) == 2
+    assert tg.edits == [1]
     news["087010"] = [{"t": "펩트론, 美 빅파마와 1조 기술이전", "o": "연합뉴스", "dt": "202612140945", "b": ""},
                       {"t": "펩트론 기술수출 기대", "o": "뉴스1", "dt": "202612140946", "b": ""}]
     news["298380"] = [{"t": "에이비엘바이오도 기술수출 협상", "o": "머니투데이", "dt": "202612140946", "b": ""}]
     sa.tick(T + timedelta(minutes=10))
-    assert len(sent) == 3 and sent[2].startswith("[섹터 급변동 · 이유 추가] 조선")
-    assert "기술이전" in sent[2] and not sa._pending
+    assert len(tg.sends) == 1 and tg.edits == [1, 1]        # 새 메시지 없이 같은 메시지에 덧붙임
+    assert tg.msgs[1].startswith("🚨 [섹터 급변동] 조선 급등 (09:37)") and "(이유 09:47에 덧붙임)" in tg.msgs[1]
+    assert "기술이전" in tg.msgs[1] and not sa._pending
 
 
-def test_recheck_gives_up_after_last_try(tmp_path, monkeypatch, fake_naver):
+def test_recheck_gives_up_after_last_try(tmp_path, monkeypatch, fake_naver, tg):
     monkeypatch.setattr(sa, "STATE", tmp_path / "state.json")
     monkeypatch.setattr(sa, "fetch_market", lambda: {**MKT_UP, "open": True})
     monkeypatch.setattr(sa, "fetch_sectors", lambda: [sec("조선", 4.6, total=30, rise=25, fall=2)])
     monkeypatch.setattr(sa, "stock_news", lambda code, cutoff: [])
-    sent = []
-    monkeypatch.setattr(sa, "telegram", lambda text: sent.append(text) or True)
     sa._hist.clear(); sa._pending.clear(); sa._last["min"] = ""
     for m in (0, 10, 20, 30):
         sa.tick(T + timedelta(minutes=m))
-    assert len(sent) == 3 and "20분 동안 업종만의 기사·공시를 못 찾았습니다" in sent[2] and not sa._pending
+    assert len(tg.sends) == 1 and tg.edits == [1, 1]
+    assert "20분 동안 업종만의 기사·공시를 못 찾았습니다" in tg.msgs[1] and "다시 찾아" not in tg.msgs[1]
+    assert not sa._pending
+
+
+def test_relayed_alert_sends_reason_once(tmp_path, monkeypatch, fake_naver):
+    """직접 보내기가 막혀 GitHub 서버가 대신 보낸 알림은 고쳐 쓸 수 없어, 이유를 한 통만 더 보낸다."""
+    monkeypatch.setattr(sa, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(sa, "fetch_market", lambda: {**MKT_UP, "open": True})
+    monkeypatch.setattr(sa, "fetch_sectors", lambda: [sec("조선", 4.6, total=30, rise=25, fall=2)])
+    monkeypatch.setattr(sa, "stock_news", lambda code, cutoff: [])
+    f = FakeTelegram(direct=False)
+    monkeypatch.setattr(sa, "post", f.post)
+    monkeypatch.setattr(sa, "edit", f.edit)
+    sa._hist.clear(); sa._pending.clear(); sa._last["min"] = ""
+    for m in (0, 10, 20, 30):
+        sa.tick(T + timedelta(minutes=m))
+    assert len(f.sends) == 2 and not f.edits                 # 알림 + 다시 찾은 끝의 이유 한 통
+    assert "20분 동안 업종만의 기사·공시를 못 찾았습니다" in f.sends[1]
+
+
+def test_edit_failure_falls_back_to_one_new_message(tmp_path, monkeypatch, fake_naver):
+    monkeypatch.setattr(sa, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(sa, "fetch_market", lambda: {**MKT_UP, "open": True})
+    monkeypatch.setattr(sa, "fetch_sectors", lambda: [sec("생물공학", 5.86, total=62, rise=44, fall=9)])
+    f = FakeTelegram()
+    monkeypatch.setattr(sa, "post", f.post)
+    monkeypatch.setattr(sa, "edit", lambda mid, text: False)
+    sa._hist.clear(); sa._pending.clear(); sa._last["min"] = ""
+    sa.tick(T)
+    assert len(f.sends) == 2 and "■ 판단" in f.sends[1]

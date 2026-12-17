@@ -2,9 +2,11 @@
 
 네이버 증권 업종 등락률(약 80개 업종)을 읽어 갑자기 크게 움직이는 업종을 찾고,
 텔레그램으로 알린다. 알림이 먼저, 이유는 뒤에 (2026-12-14 사용자 요청: 급변동이 생기면 알림부터 주고 이유를 찾아라).
-  1단계 알림: 감지하자마자 업종 등락률·많이 움직인 종목만 담아 바로 보낸다.
-  2단계 이유: 주도주의 기사·공시와 시장 전체 흐름을 묶어 '왜 움직이는지'를 이어서 보낸다.
-  이유를 못 찾으면 RECHECK(10분·20분) 뒤 다시 찾아, 찾으면 '이유 추가'를 보낸다 (기사는 주가보다 늦게 나오는 일이 많다).
+업종 하나에 텔레그램은 한 통만 (2026-12-17 사용자 요청: 시황 알림이 중복돼 너무 많다 → 섹터 급변동은 한 통으로).
+  1단계 알림: 감지하자마자 업종 등락률·많이 움직인 종목만 담아 바로 보낸다 (알림 소리는 이때 한 번).
+  2단계 이유: 주도주의 기사·공시와 시장 전체 흐름을 묶어 '왜 움직이는지'를 같은 메시지에 고쳐 써 넣는다 (editMessageText).
+  이유를 못 찾으면 RECHECK(10분·20분) 뒤 다시 찾아, 찾으면 같은 메시지에 덧붙인다 (기사는 주가보다 늦게 나오는 일이 많다).
+  직접 보내기가 막혀 GitHub 서버가 대신 보낸 알림은 고쳐 쓸 수 없어, 이유를 한 통 더 보낸다 (그 업종은 최대 두 통).
 AI 해설 없이 규칙만 쓴다.
 
 잡는 기준 (09:05~15:20, 종목 수 MIN_STOCKS 이상인 업종):
@@ -32,6 +34,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -313,17 +316,20 @@ def quick_message(h: dict, mkt: dict, t: datetime, movers: list[dict]) -> str:
              f"- 코스피 {mkt['KOSPI']['rate']:+.2f}%, 코스닥 {mkt['KOSDAQ']['rate']:+.2f}%"]
     if movers:
         lines.append("- 많이 움직인 종목: " + ", ".join(f"{m['name']} {m['chg']:+.1f}%" for m in movers))
-    lines.append("→ 이유 찾는 중, 곧 이어서 보냅니다.")
+    lines.append("→ 이유 찾는 중, 찾으면 이 메시지에 덧붙입니다.")
     return "\n".join(lines)
 
 
-def message(e: dict, mkt: dict, t: datetime, head: str = "이유", at: datetime | None = None) -> str:
-    """2단계: 이유 (head: '이유' · '이유 추가'). t 는 1단계 알림 시각, at 은 시세를 읽은 시각(기본 t)."""
+def message(e: dict, mkt: dict, t: datetime, note: str = "", at: datetime | None = None) -> str:
+    """2단계: 알림 + 이유 한 통 (1단계 알림을 이 글로 고쳐 쓴다). t 는 1단계 알림 시각,
+    at 은 시세를 읽은 시각(기본 t), note 는 제목 아래 한 줄 (예: 이유를 덧붙인 시각)."""
     s = e["sector"]
     up = s["rate"] >= 0
-    arrow = "강세" if up else "약세"
     cnt = f"{s['rise']}상승/{s['fall']}하락" if up else f"{s['fall']}하락/{s['rise']}상승"
-    lines = [f"[섹터 급변동 · {head}] {s['name']} {arrow} ({t:%H:%M} 알림)", "",
+    lines = [f"🚨 [섹터 급변동] {s['name']} {'급등' if up else '급락'} ({t:%H:%M})"]
+    if note:
+        lines.append(note)
+    lines += ["",
              "■ 시세 (네이버 업종 등락률)",
              f"- {s['name']} {s['rate']:+.2f}% ({s['total']}종목 중 {cnt}) · {s['trigger']}",
              f"- 코스피 {mkt['KOSPI']['price']} ({mkt['KOSPI']['rate']:+.2f}%), 코스닥 {mkt['KOSDAQ']['price']} ({mkt['KOSDAQ']['rate']:+.2f}%)"]
@@ -357,15 +363,44 @@ def message(e: dict, mkt: dict, t: datetime, head: str = "이유", at: datetime 
 
 
 # ---------------------------------------------------------------- 보내기·기록
-def telegram(text: str) -> bool:
+def _api(method: str, params: dict) -> dict | None:
+    """텔레그램 Bot API 직접 호출. 성공하면 result, 실패하면 None."""
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-    if token and chat:
-        data = urllib.parse.urlencode({"chat_id": chat, "text": text, "disable_web_page_preview": "true"}).encode()
-        try:
-            urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data=data, timeout=20)
-            return True
-        except Exception as e:   # 회사 PC 보안 장비가 텔레그램을 막을 때가 있다 → GitHub 서버가 대신 보낸다
-            print("  텔레그램 직접 보내기 실패:", type(e).__name__, str(e)[:120], flush=True)
+    if not (token and chat):
+        return None
+    data = urllib.parse.urlencode({"chat_id": chat, "disable_web_page_preview": "true", **params}).encode()
+    try:
+        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/{method}", data=data, timeout=20) as r:
+            body = json.loads(r.read().decode("utf-8"))
+        return body.get("result") if body.get("ok") else None
+    except urllib.error.HTTPError as e:
+        why = e.read().decode("utf-8", "replace")[:200]
+        if "message is not modified" in why:   # 고쳐 쓸 글이 그대로면 이미 된 것
+            return {"ok": True}
+        print(f"  텔레그램 {method} 거절:", e.code, why, flush=True)
+        return None
+    except Exception as e:   # 회사 PC 보안 장비가 텔레그램을 막을 때가 있다
+        print(f"  텔레그램 {method} 실패:", type(e).__name__, str(e)[:120], flush=True)
+        return None
+
+
+def post(text: str) -> int | None:
+    """새 메시지를 보내고 message_id 를 돌려준다. 직접 보내기가 막혀 GitHub 서버가 대신 보냈으면 None (고쳐 쓸 수 없음)."""
+    r = _api("sendMessage", {"text": text})
+    if isinstance(r, dict) and r.get("message_id"):
+        return r["message_id"]
+    _relay(text)
+    return None
+
+
+def edit(msg_id: int, text: str) -> bool:
+    """보낸 메시지를 고쳐 쓴다 (알림 소리 없음). 실패하면 False."""
+    r = _api("editMessageText", {"message_id": msg_id, "text": text})
+    return r is not None
+
+
+def _relay(text: str) -> bool:
+    """직접 보내기가 막혔을 때 GitHub 서버(telegram-send.yml)가 대신 보낸다."""
     try:
         g = subprocess.run(["gh", "workflow", "run", "telegram-send.yml", "--ref", "main", "-f", "text=" + text],
                            cwd=ROOT, capture_output=True, timeout=60)
@@ -394,7 +429,7 @@ _last = {"min": ""}
 # 이유를 못 찾은 업종: 기사는 주가보다 늦게 나오는 일이 많아 RECHECK 분 뒤 다시 찾아 본다
 RECHECK = (10, 20)
 REASON_END = "15:40"
-_pending: list[dict] = []   # {"sector", "alert": 알림 시각, "due": [다시 볼 시각...]}
+_pending: list[dict] = []   # {"sector", "alert": 알림 시각, "due": [다시 볼 시각...], "msg": message_id 또는 None, "text": 지금 글}
 
 
 def movers_of(h: dict) -> list[dict]:
@@ -405,27 +440,47 @@ def movers_of(h: dict) -> list[dict]:
     return sorted(st, key=lambda x: abs(x["chg"]), reverse=True)[:3]
 
 
+def deliver(msg_id: int | None, text: str) -> int | None:
+    """한 업종 알림 글을 새로 고친다: 보낸 메시지가 있으면 고쳐 쓰고(소리 없음), 고쳐 쓰기가 안 되면 한 통 새로 보낸다."""
+    if msg_id and edit(msg_id, text):
+        return msg_id
+    return post(text)
+
+
 def recheck(t: datetime, sectors: list[dict], mkt: dict, send: bool) -> None:
-    """이유를 못 찾았던 업종을 다시 찾아, 찾으면 '이유 추가'를 보낸다. 끝까지 못 찾으면 그렇다고 한 번 알린다."""
+    """이유를 못 찾았던 업종을 다시 찾아, 찾으면 같은 메시지에 덧붙인다. 끝까지 못 찾으면 그렇다고 고쳐 적는다."""
     for p in list(_pending):
         if not p["due"] or t < p["due"][0]:
             continue
         p["due"].pop(0)
         cur = next((s for s in sectors if s["name"] == p["sector"]["name"]), None)
         sec = {**p["sector"], **(cur or {})}
-        e = explain(sec, sectors, mkt, t)
-        if e["specific"]:
-            out = message(e, mkt, p["alert"], head="이유 추가", at=t)
+        try:
+            e = explain(sec, sectors, mkt, t)
+        except Exception as ex:
+            print(t.strftime("%H:%M"), "  이유 다시 찾기 실패:", sec["name"], type(ex).__name__, ex, flush=True)
+            e = None
+        if e is not None and e["specific"]:
+            out = message(e, mkt, p["alert"], note=f"(이유 {t:%H:%M}에 덧붙임)", at=t)
             _pending.remove(p)
         elif not p["due"]:
-            out = (f"[섹터 급변동 · 이유 추가] {sec['name']} ({p['alert']:%H:%M} 알림)\n"
-                   f"- 지금 {sec['rate']:+.2f}%. {RECHECK[-1]}분 동안 업종만의 기사·공시를 못 찾았습니다.\n"
-                   f"- 판단: {e['verdict']}")
+            gave_up = f"→ {RECHECK[-1]}분 동안 업종만의 기사·공시를 못 찾았습니다 (지금 {sec['rate']:+.2f}%)."
+            if e is not None:
+                e["retry"] = gave_up
+                out = message(e, mkt, p["alert"], at=t)
+            else:
+                out = p["text"].replace(RETRY_LINE, gave_up) if RETRY_LINE in p["text"] else p["text"] + "\n" + gave_up
             _pending.remove(p)
         else:
             continue
-        print(t.strftime("%H:%M"), "섹터 이유 추가:", sec["name"], flush=True)
-        telegram(out) if send else print(out, "\n", flush=True)
+        print(t.strftime("%H:%M"), "섹터 이유 덧붙이기:", sec["name"], flush=True)
+        if send:
+            deliver(p["msg"], out)
+        else:
+            print(out, "\n", flush=True)
+
+
+RETRY_LINE = f"→ {RECHECK[0]}분·{RECHECK[-1]}분 뒤 기사·공시를 다시 찾아 보고, 나오면 이 메시지에 덧붙입니다."
 
 
 def tick(t: datetime | None = None, send: bool = True) -> list[str]:
@@ -445,30 +500,44 @@ def tick(t: datetime | None = None, send: bool = True) -> list[str]:
     hits = detect(sectors, _hist, mkt["avg"], sent, t) if hm <= END else []
     _hist.append((t, {s["name"]: s["rate"] for s in sectors}))
     # 1단계: 알림부터 (이유 찾기는 기사·공시를 여러 번 받아야 해서 10초 넘게 걸린다)
+    msgs: dict[str, int | None] = {}
+    quick: dict[str, str] = {}
     for h in hits:
         print(hm, "섹터 급변동:", h["name"], f"{h['rate']:+.2f}%", h["trigger"], flush=True)
         text = quick_message(h, mkt, t, movers_of(h))
+        quick[h["name"]] = text
         if not send:
             print(text, "\n", flush=True)
             continue
         sent.add(h["name"])
         save_state(today, sent)   # 먼저 기록: 보내기가 늦게 성공해도 같은 날 두 번 가지 않게
-        telegram(text)
-    # 2단계: 이유
+        msgs[h["name"]] = post(text)
+    # 2단계: 이유 (1단계 메시지를 고쳐 써서 한 통으로)
     for h in hits:
+        mid = msgs.get(h["name"])
         try:
             e = explain(h, sectors, mkt, t)
         except Exception as ex:
             print(hm, "  이유 찾기 실패:", h["name"], type(ex).__name__, ex, flush=True)
             e = None
-        if e is None or not e["specific"]:
-            due = [t + timedelta(minutes=m) for m in RECHECK]
-            _pending.append({"sector": h, "alert": t, "due": due})
+        specific = e is not None and e["specific"]
+        if not specific:
             if e is not None:
-                e["retry"] = f"→ {RECHECK[0]}분·{RECHECK[-1]}분 뒤 기사·공시를 다시 찾아 보고, 나오면 이어서 보냅니다."
-        if e is not None:
-            text = message(e, mkt, t)
-            telegram(text) if send else print(text, "\n", flush=True)
+                e["retry"] = RETRY_LINE
+            text = message(e, mkt, t) if e is not None else quick[h["name"]]
+            _pending.append({"sector": h, "alert": t, "due": [t + timedelta(minutes=m) for m in RECHECK],
+                             "msg": mid, "text": text})
+        if e is None:
+            continue
+        text = message(e, mkt, t)
+        if not send:
+            print(text, "\n", flush=True)
+        elif mid:
+            new = deliver(mid, text)
+            if not specific:
+                _pending[-1]["msg"] = new
+        elif specific:
+            post(text)   # 1단계가 대신 보내져 고쳐 쓸 수 없음 → 이유를 한 통 더 (이유를 못 찾았으면 다시 찾을 때 한 번만)
     recheck(t, sectors, mkt, send)
     return [h["name"] for h in hits]
 
