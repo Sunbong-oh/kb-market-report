@@ -301,6 +301,7 @@ def add_nq(snap: dict, t: datetime) -> None:
             tm = k.strftime("%H%M")
             if k.strftime("%Y%m%d") == today and "0900" <= tm <= min(hm, "1530"):
                 pts.append({"t": tm, "c": round(c, 2)})
+        pts = list({p["t"]: p for p in pts}.values())  # 같은 분이 두 번 오면 마지막 값 하나만
         cur = next((i for i in ((snap.get("/api/market") or {}).get("indices") or []) if i.get("id") == "CME@NQ"), None)
         if cur and cur.get("value") is not None:
             prev = round(cur["value"] - (cur.get("change") or 0), 2)
