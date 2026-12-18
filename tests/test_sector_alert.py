@@ -86,12 +86,14 @@ class FakeTelegram:
     """보낸 메시지를 message_id 별로 기억한다. direct=False 면 GitHub 서버가 대신 보낸 것처럼 id 없이."""
 
     def __init__(self, direct=True):
-        self.direct, self.msgs, self.sends, self.edits = direct, {}, [], []
+        self.direct, self.msgs, self.sends, self.edits, self.relayed = direct, {}, [], [], []
 
-    def post(self, text):
-        self.sends.append(text)
+    def post(self, text, relay=True):
         if not self.direct:
+            if relay:
+                self.relayed.append(text)
             return None
+        self.sends.append(text)
         mid = len(self.sends)
         self.msgs[mid] = text
         return mid
@@ -156,7 +158,7 @@ def test_alert_goes_out_before_reason_search(tmp_path, monkeypatch, fake_naver):
     monkeypatch.setattr(sa, "fetch_market", lambda: {**MKT_UP, "open": True})
     monkeypatch.setattr(sa, "fetch_sectors", lambda: [sec("생물공학", 5.86, total=62, rise=44, fall=9)])
     log = []
-    monkeypatch.setattr(sa, "post", lambda text: log.append(("send", text.splitlines()[0])) or 7)
+    monkeypatch.setattr(sa, "post", lambda text, relay=True: log.append(("send", text.splitlines()[0])) or 7)
     monkeypatch.setattr(sa, "edit", lambda mid, text: log.append(("edit", mid)) or True)
 
     def slow_explain(*a, **k):
@@ -204,8 +206,8 @@ def test_recheck_gives_up_after_last_try(tmp_path, monkeypatch, fake_naver, tg):
     assert not sa._pending
 
 
-def test_relayed_alert_sends_reason_once(tmp_path, monkeypatch, fake_naver):
-    """직접 보내기가 막혀 GitHub 서버가 대신 보낸 알림은 고쳐 쓸 수 없어, 이유를 한 통만 더 보낸다."""
+def test_blocked_direct_send_relays_one_combined_message(tmp_path, monkeypatch, fake_naver):
+    """직접 보내기가 막히면 고쳐 쓸 수 없으니, 이유까지 찾은 뒤 알림+이유 한 통만 대신 보낸다 (다시 찾기 없음)."""
     monkeypatch.setattr(sa, "STATE", tmp_path / "state.json")
     monkeypatch.setattr(sa, "fetch_market", lambda: {**MKT_UP, "open": True})
     monkeypatch.setattr(sa, "fetch_sectors", lambda: [sec("조선", 4.6, total=30, rise=25, fall=2)])
@@ -213,11 +215,13 @@ def test_relayed_alert_sends_reason_once(tmp_path, monkeypatch, fake_naver):
     f = FakeTelegram(direct=False)
     monkeypatch.setattr(sa, "post", f.post)
     monkeypatch.setattr(sa, "edit", f.edit)
+    monkeypatch.setattr(sa, "_relay", lambda text: f.relayed.append(text) or True)
     sa._hist.clear(); sa._pending.clear(); sa._last["min"] = ""
     for m in (0, 10, 20, 30):
         sa.tick(T + timedelta(minutes=m))
-    assert len(f.sends) == 2 and not f.edits                 # 알림 + 다시 찾은 끝의 이유 한 통
-    assert "20분 동안 업종만의 기사·공시를 못 찾았습니다" in f.sends[1]
+    assert len(f.relayed) == 1 and not f.sends and not f.edits and not sa._pending
+    assert f.relayed[0].startswith("🚨 [섹터 급변동] 조선 급등 (09:37)") and "■ 판단" in f.relayed[0]
+    assert "다시 찾아" not in f.relayed[0]
 
 
 def test_edit_failure_falls_back_to_one_new_message(tmp_path, monkeypatch, fake_naver):

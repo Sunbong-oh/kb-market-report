@@ -6,7 +6,8 @@
   1단계 알림: 감지하자마자 업종 등락률·많이 움직인 종목만 담아 바로 보낸다 (알림 소리는 이때 한 번).
   2단계 이유: 주도주의 기사·공시와 시장 전체 흐름을 묶어 '왜 움직이는지'를 같은 메시지에 고쳐 써 넣는다 (editMessageText).
   이유를 못 찾으면 RECHECK(10분·20분) 뒤 다시 찾아, 찾으면 같은 메시지에 덧붙인다 (기사는 주가보다 늦게 나오는 일이 많다).
-  직접 보내기가 막혀 GitHub 서버가 대신 보낸 알림은 고쳐 쓸 수 없어, 이유를 한 통 더 보낸다 (그 업종은 최대 두 통).
+  직접 보내기가 막히면(회사 PC 보안 장비) 고쳐 쓸 수 없으므로, 이유까지 찾은 뒤 알림+이유를 한 통으로 GitHub 서버가 대신 보낸다
+  (이때는 알림이 10초쯤 늦고, 10·20분 뒤 다시 찾기는 하지 않는다).
 AI 해설 없이 규칙만 쓴다.
 
 잡는 기준 (09:05~15:20, 종목 수 MIN_STOCKS 이상인 업종):
@@ -307,6 +308,9 @@ def explain(sector: dict, sectors: list[dict], mkt: dict, t: datetime) -> dict:
             "market_wide": market_wide, "specific": specific, "verdict": verdict, "market_heads": market_heads[:2]}
 
 
+QUICK_TAIL = "→ 이유 찾는 중, 찾으면 이 메시지에 덧붙입니다."
+
+
 def quick_message(h: dict, mkt: dict, t: datetime, movers: list[dict]) -> str:
     """1단계: 감지하자마자 보내는 짧은 알림 (이유는 아직)."""
     up = h["rate"] >= 0
@@ -316,7 +320,7 @@ def quick_message(h: dict, mkt: dict, t: datetime, movers: list[dict]) -> str:
              f"- 코스피 {mkt['KOSPI']['rate']:+.2f}%, 코스닥 {mkt['KOSDAQ']['rate']:+.2f}%"]
     if movers:
         lines.append("- 많이 움직인 종목: " + ", ".join(f"{m['name']} {m['chg']:+.1f}%" for m in movers))
-    lines.append("→ 이유 찾는 중, 찾으면 이 메시지에 덧붙입니다.")
+    lines.append(QUICK_TAIL)
     return "\n".join(lines)
 
 
@@ -384,12 +388,14 @@ def _api(method: str, params: dict) -> dict | None:
         return None
 
 
-def post(text: str) -> int | None:
-    """새 메시지를 보내고 message_id 를 돌려준다. 직접 보내기가 막혀 GitHub 서버가 대신 보냈으면 None (고쳐 쓸 수 없음)."""
+def post(text: str, relay: bool = True) -> int | None:
+    """새 메시지를 보내고 message_id 를 돌려준다. 직접 보내기가 막히면 relay=True 일 때 GitHub 서버가 대신 보낸다
+    (그 메시지는 id 가 없어 고쳐 쓸 수 없으므로 None)."""
     r = _api("sendMessage", {"text": text})
     if isinstance(r, dict) and r.get("message_id"):
         return r["message_id"]
-    _relay(text)
+    if relay:
+        _relay(text)
     return None
 
 
@@ -511,7 +517,7 @@ def tick(t: datetime | None = None, send: bool = True) -> list[str]:
             continue
         sent.add(h["name"])
         save_state(today, sent)   # 먼저 기록: 보내기가 늦게 성공해도 같은 날 두 번 가지 않게
-        msgs[h["name"]] = post(text)
+        msgs[h["name"]] = post(text, relay=False)   # 막히면 이유까지 찾은 뒤 한 통으로 대신 보낸다
     # 2단계: 이유 (1단계 메시지를 고쳐 써서 한 통으로)
     for h in hits:
         mid = msgs.get(h["name"])
@@ -521,6 +527,10 @@ def tick(t: datetime | None = None, send: bool = True) -> list[str]:
             print(hm, "  이유 찾기 실패:", h["name"], type(ex).__name__, ex, flush=True)
             e = None
         specific = e is not None and e["specific"]
+        if send and not mid:   # 직접 보내기가 막힘 → 알림+이유 한 통을 GitHub 서버가 대신 (고쳐 쓸 수 없어 다시 찾기는 안 함)
+            _relay(message(e, mkt, t) if e is not None
+                   else quick[h["name"]].replace(QUICK_TAIL, "→ 이유는 기사·공시를 읽지 못해 찾지 못했습니다."))
+            continue
         if not specific:
             if e is not None:
                 e["retry"] = RETRY_LINE
@@ -532,12 +542,10 @@ def tick(t: datetime | None = None, send: bool = True) -> list[str]:
         text = message(e, mkt, t)
         if not send:
             print(text, "\n", flush=True)
-        elif mid:
+        else:
             new = deliver(mid, text)
             if not specific:
                 _pending[-1]["msg"] = new
-        elif specific:
-            post(text)   # 1단계가 대신 보내져 고쳐 쓸 수 없음 → 이유를 한 통 더 (이유를 못 찾았으면 다시 찾을 때 한 번만)
     recheck(t, sectors, mkt, send)
     return [h["name"] for h in hits]
 

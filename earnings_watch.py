@@ -517,9 +517,37 @@ def strategy_update(old: list, items: dict, now: datetime) -> list:
     return sorted(keep, key=lambda e: e["sent"], reverse=True)
 
 
+QUICK_URL = "https://raw.githubusercontent.com/Sunbong-oh/market-dashboard/earnings-quick/earnings.json"
+_quick: dict = {}
+
+
+def quick_announced(t: dict, now: datetime) -> bool:
+    """홈페이지(market-dashboard) ⚡ 실적 발표 감지(SEC 공시)가 이미 텔레그램으로 알린 미국 회사인가.
+    2026-12-18 사용자 요청(같은 실적 알림이 여러 통 온다): 그랬으면 여기서는 텔레그램을 보내지 않고 홈페이지만 갱신한다.
+    목록을 못 읽으면 False (보내는 쪽으로)."""
+    if t["kr"] or not t.get("sym"):
+        return False
+    if "items" not in _quick:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(QUICK_URL, headers=UA), timeout=15) as r:
+                _quick["items"] = json.loads(r.read().decode("utf-8")).get("items") or []
+        except Exception as e:
+            print("  ⚡ 실적 감지 목록 읽기 실패:", type(e).__name__, flush=True)
+            _quick["items"] = []
+    for i in _quick["items"]:
+        try:
+            at = datetime.fromisoformat(i["first_iso"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if i.get("sym") == t["sym"] and timedelta(0) <= now - at <= timedelta(hours=36):
+            return True
+    return False
+
+
 def run(now: datetime, dry: bool = False) -> None:
     global NOW
     NOW = now
+    _quick.clear()
     old = {} if dry else previous()
     items = {i["key"]: i for i in old.get("items") or []
              if now - datetime.fromisoformat(i["day"]).replace(tzinfo=KST) < timedelta(days=3)}
@@ -539,7 +567,9 @@ def run(now: datetime, dry: bool = False) -> None:
         it["px"] = merge_px(prev.get("px"), reactions(it))
         items[t["key"]] = it
         if not prev.get("sent"):
-            if now - datetime.fromisoformat(first_iso) <= LATE_DETECT:
+            if quick_announced(t, now):
+                print("  ⚡ 실적 감지가 이미 알림 → 텔레그램 생략 (홈페이지만 갱신)", flush=True)
+            elif now - datetime.fromisoformat(first_iso) <= LATE_DETECT:
                 res["px"] = it["px"]
                 msgs.append(message(t, res))
             else:  # 발표 뒤 한참 지나서야 감지됨 → 늦은 알림은 보내지 않는다 (홈페이지만 갱신)
