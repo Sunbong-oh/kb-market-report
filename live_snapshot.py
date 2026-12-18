@@ -283,7 +283,7 @@ def add_opt(snap: dict, flows: dict, t: datetime) -> None:
     fut.setdefault("flow_date", t.strftime("%Y%m%d"))
 
 
-YF_NQ = "https://query1.finance.yahoo.com/v8/finance/chart/NQ=F?range=1d&interval=1m"
+YF_NQ = "https://query1.finance.yahoo.com/v8/finance/chart/NQ=F?range=2d&interval=1m"  # range=1d 는 미국 동부 자정부터만 줘서 한국 09:00 부터의 흐름이 빠진다(2026-12-18) → 2d 로 받아 오늘(KST) 것만 거른다
 
 
 def add_nq(snap: dict, t: datetime) -> None:
