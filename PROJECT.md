@@ -110,3 +110,22 @@ app/
   `telegram-send.yml`이 대신 보낸다(알림이 10초쯤 늦고, 10·20분 뒤 다시 찾기는 하지 않는다). 고쳐 쓰기가 실패하면 이유를 새 메시지 한 통으로 보낸다.
 - 기준 숫자는 파일 맨 위 상수(`JUMP_PP`, `LEVEL`, `BREADTH`, `EXCESS`, `MIN_STOCKS`)에서 바꾼다.
 - 손으로 보기: `python sector_alert.py`(지금 기준 감지만, 보내지 않음) · `python sector_alert.py --explain 생물공학`
+
+## 네이버 블로그 자동 발행 (회사 PC)
+
+`sync_reports_to_pc.py`가 끝날 때 `naver_blog_auto.py`를 부른다. 회사 PC 실행기(한국 IP)에서
+평일 **08:30**이면 `{날짜} 오전 데일리`, **16:45**면 `{날짜} 장마감 체크`를 네이버 블로그(`brian5302`)에
+**비공개**로 올린다(카테고리 `데일리`). 실패해도 리포트 내려받기는 그대로 끝난다.
+
+- 원천: `https://sunbong-oh.github.io/market-dashboard/` 의 `daily/{날짜}/`·`newhighs.html`·`close/{날짜}/`·`/strong/`·`/rates/`,
+  오전 한 줄 요약은 `briefing_notes/{날짜}.txt`, 뉴스 링크는 네이버 증권 주요뉴스(실제 기사 URL, 13자리 이상 연속 숫자 제외)
+- 캡처: 폰에서 글자가 크게 보이도록 **450px 폭**(Device scale 2). 주요 지표 12종은 나누지 않고 한 장.
+  오후는 투자자별 매매동향 아래에 **외국인 선물 × K200선물 GIF**(450×360, 15:45 확정치 포함)를 하나만 넣고 정적 교차차트는 뺀다.
+- 중복 방지: `C:\CLAUDE\1\blog_post\.published_{날짜}_{am|pm}` 가 있으면 건너뛴다(`C:\CLAUDE\1` 이 없으면 `문서\naver_blog_state`).
+- 휴장일: 그날 `daily/{날짜}/`(오전) 또는 `close/{날짜}/`(오후)가 없으면 발행하지 않고 정상 종료.
+- 로그인: **자동화하지 않는다.** 회사 PC에서 한 번 `python naver_blog_auto.py --login` →
+  전용 프로필(`문서\naver_blog_profile`)에 세션이 담기고 이후 계속 재사용된다(평소 Chrome/Edge 프로필과 섞이지 않음).
+  세션이 없으면 발행하지 않고 로그에 `--login` 안내를 남긴다.
+- 손으로 보기: `python naver_blog_auto.py --mode pm --dry-run`(캡처만) · `--force`(오늘 다시) · `--headed`(창 띄워 확인)
+- 발행을 잠시 끄기: 환경변수 `NAVER_BLOG_AUTO=0`
+- GIF는 Pillow로 그린다(`requirements.txt`). 에디터 셀렉터는 `naver_blog_editor.py` 맨 위 `S` 한 곳에 모아 두었다.
