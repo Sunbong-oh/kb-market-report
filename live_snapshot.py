@@ -264,6 +264,25 @@ def add_spot(snap: dict, flows: dict, spot: dict) -> None:
     fut.setdefault("flow_date", now().strftime("%Y%m%d"))
 
 
+def add_opt(snap: dict, flows: dict, t: datetime) -> None:
+    """외국인 콜·풋옵션 당일 순매수(억원, KB IVSA0070)를 분 단위 기록에 '외국인·콜'·'외국인·풋' 으로 쌓는다.
+    홈의 '합산 추이'(나만 보는 그래프: 외국인 현물+선물+(콜+풋)×10)가 쓴다. 쌓기 시작한 시각부터만 있다."""
+    tm = t.strftime("%H%M")
+    if not (SESSION[0] <= tm <= SESSION[1]):
+        return
+    fut = snap.get("/api/futures?minutes=1")
+    fx = next((r for r in ((snap.get("/api/market") or {}).get("investors") or []) if r.get("name") == "외국인"), None)
+    if not fut or not fx or fx.get("call") is None or fx.get("put") is None:
+        return
+    v = {"외국인·콜": fx["call"], "외국인·풋": fx["put"]}
+    flows.setdefault(tm, {"t": tm}).update(v)
+    fut.setdefault("current_flows", {}).update(v)
+    rows = {r["t"]: r for r in fut.get("flows") or [] if r.get("t")}
+    rows.setdefault(tm, {"t": tm}).update(v)
+    fut["flows"] = [rows[k] for k in sorted(rows)]
+    fut.setdefault("flow_date", t.strftime("%Y%m%d"))
+
+
 YF_NQ = "https://query1.finance.yahoo.com/v8/finance/chart/NQ=F?range=1d&interval=1m"
 
 
@@ -817,6 +836,7 @@ def main() -> None:
                 if not fb:  # 대체 값일 때 선물 칸은 직전 KB 값이라 분 단위 기록에 넣지 않는다
                     record_flows(snap, flows, t)
                 add_spot(snap, flows, daum_spot(t))
+                add_opt(snap, flows, t)  # 외국인 콜·풋옵션 분 단위 기록(합산 추이용)
                 add_nq(snap, t)  # 나스닥 선물 미니차트(야후 1분봉)
                 if not archived and t.strftime("%H%M") > "1546" and has_today(snap, today):
                     archived = save_archive(snap, t)
