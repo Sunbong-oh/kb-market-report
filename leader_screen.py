@@ -300,7 +300,12 @@ def scan(limit: int | None = None) -> dict:
 
     def work(u: dict) -> dict:
         try:
-            u["sig"] = signals(*weekly(u["code"]))
+            d, c = weekly(u["code"])
+            u["sig"] = signals(d, c)
+            if u["sig"] is None and len(c) >= 5:   # 상장 1년 미만: 52주선을 못 그린다
+                u["short"] = {"weeks": len(c), "close": c[-1],
+                              "m4": sum(c[-4:]) / 4, "m13": sum(c[-13:]) / 13 if len(c) >= 13 else None,
+                              "below4": c[-1] < sum(c[-4:]) / 4}
         except Exception as e:
             print("  주봉 실패:", u["code"], u["name"], type(e).__name__, e, flush=True)
             u["sig"] = None
@@ -308,6 +313,7 @@ def scan(limit: int | None = None) -> dict:
 
     with ThreadPoolExecutor(8) as ex:
         rows = list(ex.map(work, uni))
+    short = {r["code"]: r for r in rows if r.get("short")}
     rows = [r for r in rows if r.get("sig")]
     ranks = sector_ranks([r for r in rows if r["cap"] >= MIN_CAP])
     for r in rows:
@@ -330,7 +336,7 @@ def scan(limit: int | None = None) -> dict:
     with ThreadPoolExecutor(3) as ex:
         list(ex.map(cons, need))
     print(f"끝 ({time.time() - t0:.0f}초)", flush=True)
-    return {"rows": rows, "ranks": ranks, "watch": watch, "year": year}
+    return {"rows": rows, "ranks": ranks, "watch": watch, "year": year, "short": short}
 
 
 def pct(v: float | None, p: bool = False) -> str:
@@ -397,7 +403,16 @@ def compose(res: dict, prev: dict) -> tuple[str, dict]:
         for w in res["watch"]:
             r = by.get(w["code"])
             if not r:
-                L.append(f"- {w.get('name', w['code'])}: 주봉을 받지 못했습니다")
+                sh = (res.get("short") or {}).get(w["code"])
+                if sh:
+                    x = sh["short"]
+                    m13 = f" / 13주 {x['m13']:,.0f}" if x["m13"] else ""
+                    L.append(f"{'🟡' if x['below4'] else '⚪'} {w.get('name', w['code'])} {x['close']:,.0f}원 · "
+                             f"상장 {x['weeks']}주라 정배열(52주선) 판정 불가"
+                             + (" · 주봉 종가 4주선 아래" if x["below4"] else ""))
+                    L.append(f"   4주 {x['m4']:,.0f}{m13}")
+                else:
+                    L.append(f"- {w.get('name', w['code'])}: 주봉을 받지 못했습니다")
                 continue
             s = r["sig"]
             lv, msg = stage(s, r.get("d_next"))
@@ -405,7 +420,8 @@ def compose(res: dict, prev: dict) -> tuple[str, dict]:
                                   ("정배열 붕괴", "broke"), ("정배열 완성", "new_bull")) if s[k]]
             mark = {3: "🔴", 2: "🟠", 1: "🟡", 0: "⚪", -1: "🟢"}[lv]
             L.append(f"{mark} {r['name']} {s['close']:,.0f}원 · {msg}")
-            L.append(f"   4주 {s['m4']:,.0f} / 13주 {s['m13']:,.0f} / 26주 {s['m26']:,.0f} · "
+            bull = f"정배열 {s['bull_weeks']}주" if s["bull"] else "정배열 아님"
+            L.append(f"   {bull} · 4주 {s['m4']:,.0f} / 13주 {s['m13']:,.0f} / 26주 {s['m26']:,.0f} · "
                      f"{year + 1}E 델타 {pct(r.get('d_next'), True)} · 52주 종가 고점 대비 {pct((s['close'] / s['high52'] - 1) * 100)}"
                      + (f" · 이번 주: {', '.join(new)}" if new else ""))
         L.append("")
