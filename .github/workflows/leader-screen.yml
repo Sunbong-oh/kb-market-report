@@ -1,0 +1,51 @@
+name: 주간 주도주 점검
+
+# 매주 금요일 장 마감 뒤(16:20 KST) 주도주 사이클 네 가지 신호로
+#   - 최근 4주 새 정배열 종목을 후보 / 섹터 대기 / 델타 경고 / 실적 미확인으로 나누고
+#   - leader_watch.json 의 관심 종목 손절 단계(4주선 이탈 → 4-13주 DC → 4-26주 DC)를 점검해
+# 텔레그램으로 보내고 leader_screen/ 에 저장한다 (2026-12-22 사용자 요청).
+# 관심 종목은 leader_watch.json 을 고치면 다음 실행부터 반영된다. 수동 실행(workflow_dispatch)은 언제든 가능.
+on:
+  schedule:
+    - cron: "20 7 * * 5"   # 16:20 KST 금요일
+  workflow_dispatch:
+    inputs:
+      send:
+        description: "텔레그램으로 보낼까요?"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write   # leader_screen/ 갱신
+
+concurrency:
+  group: leader-screen
+  cancel-in-progress: false
+
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: git 사용자 설정
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config core.quotepath false
+
+      - name: 주도주 점검
+        run: >
+          python leader_screen.py
+          ${{ (github.event_name == 'workflow_dispatch' && !inputs.send) && '--no-send' || '' }}

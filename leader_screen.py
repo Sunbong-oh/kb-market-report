@@ -1,0 +1,491 @@
+"""주간 주도주 점검: 새 주도주 후보와 보유·관심 종목의 손절 단계를 매주 텔레그램으로 보낸다.
+
+판정 틀은 한규범 「주도주 사이클로 읽는 2027년 투자전략」(2026.12.15)의 네 가지 신호다.
+  ① 정배열   주봉 종가 4·13·26·52주 단순이동평균이 4 > 13 > 26 > 52 순서
+  ② 실적 델타 영업이익 증가율(%)의 전년 대비 변화(%p). 내년 증가율이 올해보다 빠르면 플러스
+  ③ 섹터 순위 업종 12개월(52주) 수익률 순위 Top 10
+  ④ 시간     정배열 완성 뒤 1년 이내 (2년 안에 95%가 끝남)
+
+후보 등급
+  후보        최근 MAX_NEW_WEEKS주 안에 정배열 완성 + 내년 델타 플러스 + 업종 순위 Top 10
+  섹터 대기   정배열 + 내년 델타 플러스, 업종은 아직 Top 10 밖
+  델타 경고   정배열이지만 내년 델타 마이너스 (주도주 조건 미달)
+  실적 미확인 컨센서스가 없어 델타를 계산할 수 없음
+
+손절 사다리 (관심 종목, leader_watch.json)
+  0단계 상태 점검  내년 델타 마이너스 또는 정배열 52주 이상 경과 → 신규 매수 중단
+  1단계 조기 경보  주봉 종가가 4주선 아래 (0단계면 절반, 아니면 1/3 매도)
+  2단계 경고      4주선 < 13주선 (4-13주 데드크로스)
+  3단계 확정      4주선 < 26주선 (4-26주 데드크로스)
+  0·1단계는 SK하이닉스 사례(2026.7/3 4주선 이탈 → 8/21 4-26주 데드크로스)로 덧붙인 규칙이고, 원자료 기준은 2·3단계다.
+
+자료
+  종목·업종·시총  네이버 증권 업종 API (m.stock.naver.com/api/stocks/industry)
+  주봉          네이버 차트 (fchart.stock.naver.com/sise.nhn, timeframe=week)
+  연간 컨센서스   FnGuide(WiseReport navercomp) 연간 재무 — 2년 앞까지. 실패하면 네이버(1년 앞까지)
+업종 순위는 원자료의 한스델타 자체 분류(HDIC/FICS)가 아니라 네이버 79개 업종의 52주 수익률 중앙값 순위로 근사한다.
+
+실행: python leader_screen.py [--no-send] [--no-publish] [--limit 200]
+  금요일 장 마감 뒤 돌려야 마지막 주봉이 완성된다(leader-screen.yml 이 금요일 16:20 KST 에 돌린다).
+"""
+
+from __future__ import annotations
+
+import argparse
+import http.cookiejar
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+KST = timezone(timedelta(hours=9))
+ROOT = Path(__file__).resolve().parent
+OUT_DIR = ROOT / "leader_screen"
+WATCH_FILE = ROOT / "leader_watch.json"
+STATE_FILE = OUT_DIR / "state.json"
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36"
+API = "https://m.stock.naver.com/api"
+CHART = "https://fchart.stock.naver.com/sise.nhn?symbol={}&timeframe=week&count=120&requestType=0"
+WISE = "https://navercomp.wisereport.co.kr/v2/company/"
+
+MIN_CAP = 1000          # 억원. 이보다 작은 종목은 뺀다
+MAX_NEW_WEEKS = 4       # 정배열 완성 뒤 이 주수 안이면 '새 정배열'
+TOP_SECTOR = 10         # 업종 순위 기준
+MIN_SECTOR_STOCKS = 4   # 업종 순위를 매길 최소 종목 수 (시총 기준 통과 종목)
+MAX_LIST = 12           # 등급별로 메시지에 싣는 최대 종목 수
+TG_LIMIT = 3900
+MAS = (4, 13, 26, 52)
+
+
+def now() -> datetime:
+    return datetime.now(KST)
+
+
+# ── 받기 ─────────────────────────────────────────────────────────────
+
+def _get(url: str, headers: dict | None = None, opener=None, tries: int = 3) -> bytes:
+    last = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
+            with (opener.open(req, timeout=20) if opener else urllib.request.urlopen(req, timeout=20)) as r:
+                return r.read()
+        except Exception as e:  # 네트워크가 잠깐 끊기는 일이 있다
+            last = e
+            time.sleep(1.5 * (i + 1))
+    raise last  # type: ignore[misc]
+
+
+def naver(path: str) -> dict:
+    return json.loads(_get(API + path, {"Referer": "https://m.stock.naver.com/"}).decode("utf-8", "replace"))
+
+
+def num(v) -> float | None:
+    try:
+        return float(str(v).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def universe(min_cap: float = MIN_CAP) -> list[dict]:
+    """네이버 79개 업종의 구성종목 중 시총 min_cap(억원) 이상 보통주. 업종 이름을 붙인다."""
+    out: dict[str, dict] = {}
+    for g in naver("/stocks/industry?page=1&pageSize=100").get("groups", []):
+        page = 1
+        while True:
+            d = naver(f"/stocks/industry/{g['no']}?page={page}&pageSize=100")
+            stocks = d.get("stocks") or []
+            for s in stocks:
+                cap = num(s.get("marketValue")) or 0
+                if s.get("stockEndType") != "stock" or cap < min_cap:
+                    continue
+                out.setdefault(s["itemCode"], {"code": s["itemCode"], "name": s["stockName"], "sector": g["name"],
+                                               "cap": cap})
+            if len(stocks) < 100:
+                break
+            page += 1
+    return sorted(out.values(), key=lambda x: -x["cap"])
+
+
+def weekly(code: str) -> tuple[list[str], list[float]]:
+    t = _get(CHART.format(code)).decode("euc-kr", "replace")
+    rows = [r.split("|") for r in re.findall(r'data="([^"]+)"', t)]
+    rows = [r for r in rows if len(r) >= 5 and num(r[4])]
+    return [r[0] for r in rows], [float(r[4]) for r in rows]
+
+
+def consensus_wise(code: str) -> dict[int, float]:
+    """FnGuide(WiseReport) 연간 '영업이익(발표기준)' {연도: 억원}. 추정치(E) 포함."""
+    jar = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    main = f"{WISE}c1010001.aspx?cmp_cd={code}"
+    page = _get(main, opener=op).decode("utf-8", "replace")
+    enc = re.search(r"encparam: '([^']*)'", page)
+    sid = re.search(r"id: '([^']*)'", page)
+    if not enc:
+        return {}
+    url = (f"{WISE}ajax/cF1001.aspx?cmp_cd={code}&fin_typ=0&freq_typ=Y"
+           f"&encparam={enc.group(1)}&id={sid.group(1) if sid else ''}")
+    t = _get(url, {"Referer": main}, opener=op).decode("utf-8", "replace")
+    years = [int(y) for y in re.findall(r"(20\d\d)/12", t)]
+    row = re.search(r"영업이익\(발표기준\).*?</tr>", t, re.S)
+    if not years or not row:
+        return {}
+    vals = [num(re.sub(r"<[^>]+>|&nbsp;", "", c).strip()) for c in re.findall(r"<td[^>]*>(.*?)</td>", row.group(0), re.S)]
+    return {y: v for y, v in zip(years, vals) if v is not None}
+
+
+def consensus_naver(code: str) -> dict[int, float]:
+    """네이버 연간 재무의 영업이익 {연도: 억원} (컨센서스는 1년 앞까지)."""
+    fi = naver(f"/stock/{code}/finance/annual").get("financeInfo") or {}
+    for row in fi.get("rowList") or []:
+        if row.get("title") == "영업이익":
+            return {int(k[:4]): v for k, c in (row.get("columns") or {}).items()
+                    if (v := num((c or {}).get("value"))) is not None}
+    return {}
+
+
+def consensus(code: str) -> tuple[dict[int, float], str]:
+    try:
+        d = consensus_wise(code)
+        if d:
+            return d, "FnGuide"
+    except Exception as e:
+        print("  WiseReport 실패:", code, type(e).__name__, e, flush=True)
+    try:
+        return consensus_naver(code), "네이버"
+    except Exception as e:
+        print("  네이버 재무 실패:", code, type(e).__name__, e, flush=True)
+        return {}, ""
+
+
+# ── 계산 ─────────────────────────────────────────────────────────────
+
+def growth(op: dict[int, float], y: int) -> float | None:
+    """y년 영업이익 증가율(%). 전년이 0 이하(적자)면 계산하지 않는다."""
+    a, b = op.get(y - 1), op.get(y)
+    if a is None or b is None or a <= 0:
+        return None
+    return (b / a - 1) * 100
+
+
+def delta(op: dict[int, float], y: int) -> float | None:
+    g1, g0 = growth(op, y), growth(op, y - 1)
+    return None if g1 is None or g0 is None else g1 - g0
+
+
+def turn(op: dict[int, float], y: int) -> bool:
+    """y년 흑자 전환(전년 적자 → 올해 흑자)."""
+    a, b = op.get(y - 1), op.get(y)
+    return a is not None and b is not None and a <= 0 < b
+
+
+def signals(dates: list[str], close: list[float]) -> dict | None:
+    """마지막 주봉 기준 이동평균·정배열·데드크로스 상태. 주봉이 61개 미만이면 None."""
+    n = len(close)
+    if n < max(MAS) + 9:
+        return None
+
+    def ma(k: int, i: int) -> float:
+        return sum(close[i - k + 1:i + 1]) / k
+
+    def state(i: int) -> dict:
+        m = {k: ma(k, i) for k in MAS}
+        return {"m": m, "bull": m[4] > m[13] > m[26] > m[52]}
+
+    cur, prev = state(n - 1), state(n - 2)
+    start = None
+    if cur["bull"]:
+        i = n - 1
+        while i - 1 >= max(MAS) - 1 and state(i - 1)["bull"]:
+            i -= 1
+        start = i
+    m = cur["m"]
+    pm = prev["m"]
+    return {
+        "date": dates[-1], "close": close[-1], "m4": m[4], "m13": m[13], "m26": m[26], "m52": m[52],
+        "bull": cur["bull"], "bull_start": dates[start] if start is not None else None,
+        "bull_weeks": (n - 1 - start + 1) if start is not None else 0,
+        "new_bull": cur["bull"] and not prev["bull"],
+        "broke": prev["bull"] and not cur["bull"],
+        "below4": close[-1] < m[4], "dc413": m[4] < m[13], "dc426": m[4] < m[26],
+        "new_below4": close[-1] < m[4] and close[-2] >= pm[4],
+        "new_dc413": m[4] < m[13] and pm[4] >= pm[13],
+        "new_dc426": m[4] < m[26] and pm[4] >= pm[26],
+        "ret52": (close[-1] / close[-53] - 1) * 100,
+        "ret13": (close[-1] / close[-14] - 1) * 100,
+        "stretch": m[4] / m[13],
+        "high52": max(close[-52:]),
+    }
+
+
+def sector_ranks(rows: list[dict]) -> dict[str, dict]:
+    """업종별 52주 수익률 중앙값 순위(1위가 가장 강함)와 정배열 비율."""
+    by: dict[str, list[dict]] = {}
+    for r in rows:
+        if r.get("sig"):
+            by.setdefault(r["sector"], []).append(r)
+    stats = [{"sector": s, "n": len(v), "med": statistics.median(x["sig"]["ret52"] for x in v),
+              "bull": sum(x["sig"]["bull"] for x in v)} for s, v in by.items() if len(v) >= MIN_SECTOR_STOCKS]
+    stats.sort(key=lambda x: -x["med"])
+    for i, s in enumerate(stats, 1):
+        s["rank"] = i
+    return {s["sector"]: s for s in stats}
+
+
+def grade(r: dict, year: int) -> str:
+    """후보 등급. year = 올해. '내년' 델타 = year+1 의 델타."""
+    d = r.get("d_next")
+    rank = (r.get("srank") or {}).get("rank")
+    if d is None:
+        return "실적 미확인"
+    if d < 0:
+        return "델타 경고"
+    if rank is not None and rank <= TOP_SECTOR:
+        return "후보"
+    return "섹터 대기"
+
+
+def stage(sig: dict, d_next: float | None) -> tuple[int, str]:
+    """손절 사다리 단계와 한 줄 설명."""
+    caution = (d_next is not None and d_next < 0) or sig["bull_weeks"] >= 52
+    if sig["dc426"]:
+        return 3, "3단계 확정: 4-26주 데드크로스 → 전량 매도"
+    if sig["dc413"]:
+        return 2, "2단계 경고: 4-13주 데드크로스 → 남은 물량 절반 이상 매도"
+    if sig["below4"]:
+        return 1, "1단계 조기 경보: 주봉 종가 4주선 아래 → " + ("절반 매도(0단계 해당)" if caution else "1/3 매도")
+    if caution:
+        why = "내년 델타 마이너스" if d_next is not None and d_next < 0 else f"정배열 {sig['bull_weeks']}주 경과"
+        return 0, f"0단계 점검: {why} → 신규 매수 중단"
+    return -1, "정상: 손절 신호 없음"
+
+
+# ── 실행 ─────────────────────────────────────────────────────────────
+
+def load_watch() -> list[dict]:
+    try:
+        return json.loads(WATCH_FILE.read_text(encoding="utf-8")).get("stocks", [])
+    except (OSError, ValueError):
+        return []
+
+
+def load_state() -> dict:
+    try:
+        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def scan(limit: int | None = None) -> dict:
+    t0 = time.time()
+    uni = universe()
+    watch = load_watch()
+    have = {u["code"] for u in uni}
+    for w in watch:  # 관심 종목은 시총 기준과 상관없이 넣는다
+        if w["code"] not in have:
+            uni.append({"code": w["code"], "name": w.get("name", w["code"]), "sector": w.get("sector", "기타"), "cap": 0})
+    if limit:
+        keep = {w["code"] for w in watch}
+        uni = [u for i, u in enumerate(uni) if i < limit or u["code"] in keep]
+    print(f"종목 {len(uni)}개 주봉 받는 중...", flush=True)
+
+    def work(u: dict) -> dict:
+        try:
+            u["sig"] = signals(*weekly(u["code"]))
+        except Exception as e:
+            print("  주봉 실패:", u["code"], u["name"], type(e).__name__, e, flush=True)
+            u["sig"] = None
+        return u
+
+    with ThreadPoolExecutor(8) as ex:
+        rows = list(ex.map(work, uni))
+    rows = [r for r in rows if r.get("sig")]
+    ranks = sector_ranks([r for r in rows if r["cap"] >= MIN_CAP])
+    for r in rows:
+        r["srank"] = ranks.get(r["sector"])
+
+    year = now().year
+    wcodes = {w["code"] for w in watch}
+    need = [r for r in rows if (r["sig"]["bull"] and r["sig"]["bull_weeks"] <= MAX_NEW_WEEKS) or r["code"] in wcodes]
+    print(f"컨센서스 {len(need)}개 받는 중...", flush=True)
+
+    def cons(r: dict) -> dict:
+        op, src = consensus(r["code"])
+        r["op"], r["src"] = op, src
+        r["d_cur"], r["d_next"] = delta(op, year), delta(op, year + 1)
+        r["g_cur"], r["g_next"] = growth(op, year), growth(op, year + 1)
+        r["turn_next"] = turn(op, year + 1)
+        time.sleep(0.3)
+        return r
+
+    with ThreadPoolExecutor(3) as ex:
+        list(ex.map(cons, need))
+    print(f"끝 ({time.time() - t0:.0f}초)", flush=True)
+    return {"rows": rows, "ranks": ranks, "watch": watch, "year": year}
+
+
+def pct(v: float | None, p: bool = False) -> str:
+    if v is None:
+        return "-"
+    return f"{v:+.0f}%{'p' if p else ''}"
+
+
+def line(r: dict, year: int) -> str:
+    s, sr = r["sig"], r.get("srank") or {}
+    rank = f"{r['sector']} {sr['rank']}위" if sr else f"{r['sector']} 순위 없음"
+    d = pct(r.get("d_next"), True) if r.get("d_next") is not None else ("흑자 전환" if r.get("turn_next") else "-")
+    warn = f" · 과열({s['stretch']:.2f}배)" if s["stretch"] >= 1.5 else ""
+    return (f"- {r['name']}({r['code']}) {s['close']:,.0f}원 · 정배열 {s['bull_weeks']}주 · "
+            f"{year + 1}E 델타 {d} · {rank} · 52주 {pct(s['ret52'])}{warn}")
+
+
+def compose(res: dict, prev: dict) -> tuple[str, dict]:
+    rows, ranks, year = res["rows"], res["ranks"], res["year"]
+    last = max(r["sig"]["date"] for r in rows)
+    partial = datetime.strptime(last, "%Y%m%d").weekday() < 4 or now().strftime("%Y%m%d") == last and now().hour < 16
+    L = [f"📈 주간 주도주 점검 ({last[:4]}.{last[4:6]}.{last[6:]} 주봉)", ""]
+    if partial:
+        L += ["※ 마지막 주봉이 아직 완성되지 않았습니다(금요일 장 마감 전 실행).", ""]
+
+    # 1) 업종 순위
+    top = sorted(ranks.values(), key=lambda x: x["rank"])[:TOP_SECTOR]
+    prev_rank = prev.get("ranks", {})
+    L.append(f"■ 업종 52주 수익률 Top {TOP_SECTOR} (네이버 업종 중앙값, 근사)")
+    for s in top:
+        p = prev_rank.get(s["sector"])
+        mv = "신규" if p is None or p > TOP_SECTOR else ("−" if p == s["rank"] else f"{p}→")
+        L.append(f"{s['rank']:>2}. {s['sector']} {s['med']:+.0f}% · 정배열 {s['bull']}/{s['n']} ({mv})")
+    L.append("")
+
+    # 2) 새 정배열 후보
+    fresh = [r for r in rows if r["sig"]["bull"] and r["sig"]["bull_weeks"] <= MAX_NEW_WEEKS and r["cap"] >= MIN_CAP]
+    groups: dict[str, list[dict]] = {}
+    for r in fresh:
+        groups.setdefault(grade(r, year), []).append(r)
+    order = [("후보", "정배열 + 내년 델타 플러스 + 업종 Top 10"),
+             ("섹터 대기", "정배열 + 내년 델타 플러스, 업종 Top 10 밖"),
+             ("델타 경고", "정배열이지만 내년 증가율이 꺾임"),
+             ("실적 미확인", "컨센서스 없음")]
+    L.append(f"■ 최근 {MAX_NEW_WEEKS}주 새 정배열 (시총 {MIN_CAP:,}억 이상, {len(fresh)}종목)")
+    for g, why in order:
+        v = groups.get(g, [])
+        if not v:
+            continue
+        key = (lambda r: (-(r.get("d_next") or -999), -r["cap"])) if g != "실적 미확인" else (lambda r: -r["cap"])
+        v.sort(key=key)
+        L.append(f"[{g}] {why} · {len(v)}종목")
+        L += [line(r, year) for r in v[:MAX_LIST]]
+        if len(v) > MAX_LIST:
+            L.append(f"  … 외 {len(v) - MAX_LIST}종목")
+    if not fresh:
+        L.append("- 없음")
+    L.append("")
+
+    # 3) 관심 종목 손절 단계
+    by = {r["code"]: r for r in rows}
+    if res["watch"]:
+        L.append("■ 관심 종목 손절 단계")
+        for w in res["watch"]:
+            r = by.get(w["code"])
+            if not r:
+                L.append(f"- {w.get('name', w['code'])}: 주봉을 받지 못했습니다")
+                continue
+            s = r["sig"]
+            lv, msg = stage(s, r.get("d_next"))
+            new = [x for x, k in (("4주선 이탈", "new_below4"), ("4-13 DC", "new_dc413"), ("4-26 DC", "new_dc426"),
+                                  ("정배열 붕괴", "broke"), ("정배열 완성", "new_bull")) if s[k]]
+            mark = {3: "🔴", 2: "🟠", 1: "🟡", 0: "⚪", -1: "🟢"}[lv]
+            L.append(f"{mark} {r['name']} {s['close']:,.0f}원 · {msg}")
+            L.append(f"   4주 {s['m4']:,.0f} / 13주 {s['m13']:,.0f} / 26주 {s['m26']:,.0f} · "
+                     f"{year + 1}E 델타 {pct(r.get('d_next'), True)} · 52주 종가 고점 대비 {pct((s['close'] / s['high52'] - 1) * 100)}"
+                     + (f" · 이번 주: {', '.join(new)}" if new else ""))
+        L.append("")
+
+    L.append("규칙: 후보 = 정배열 완성 + 내년 델타 플러스 + 업종 Top 10 (정배열 후 1년 이내). "
+             "손절 = 4주선 이탈(조기 경보) → 4-13주 DC(경고) → 4-26주 DC(확정).")
+    L.append(f"출처: 네이버 증권 주봉·업종, FnGuide 컨센서스({now():%Y-%m-%d %H:%M} 조회). "
+             "판정 틀: 한규범 「주도주 사이클로 읽는 2027년 투자전략」. 업종 순위는 네이버 업종으로 근사. "
+             "규칙으로 고른 자동 점검이며 매수·매도 권유가 아닙니다.")
+    state = {"date": last, "ranks": {s["sector"]: s["rank"] for s in ranks.values()},
+             "bull": sorted(r["code"] for r in rows if r["sig"]["bull"])}
+    return "\n".join(L), state
+
+
+def send_telegram(text: str) -> None:
+    token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
+    if not token or not chat:
+        raise RuntimeError("TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 가 없습니다")
+    chunks, cur = [], ""
+    for ln in text.splitlines():  # 4096자 제한
+        if len(cur) + len(ln) + 1 > TG_LIMIT:
+            chunks.append(cur)
+            cur = ""
+        cur += ln + "\n"
+    chunks.append(cur)
+    for c in chunks:
+        data = urllib.parse.urlencode({"chat_id": chat, "text": c, "disable_web_page_preview": "true"}).encode()
+        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data=data, timeout=30) as r:
+            if not json.loads(r.read().decode()).get("ok"):
+                raise RuntimeError("텔레그램 전송 실패")
+
+
+def save(text: str, state: dict) -> list[Path]:
+    OUT_DIR.mkdir(exist_ok=True)
+    day = f"{state['date'][:4]}-{state['date'][4:6]}-{state['date'][6:]}"
+    md = f"# 주간 주도주 점검 {day}\n\n```\n{text}\n```\n"
+    paths = [OUT_DIR / "latest.md", OUT_DIR / f"{day}.md", STATE_FILE]
+    paths[0].write_text(md, encoding="utf-8")
+    paths[1].write_text(md, encoding="utf-8")
+    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=0), encoding="utf-8")
+    return paths
+
+
+def git(*a: str, check: bool = True) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True, timeout=120, check=check)
+
+
+def publish(day: str) -> str:
+    if not git("remote", check=False).stdout.strip():
+        return "건너뜀: origin 없음"
+    git("add", "leader_screen")
+    if not git("diff", "--cached", "--name-only").stdout.strip():
+        return "변경 없음"
+    git("commit", "-m", f"주간 주도주 점검 {day}")
+    branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    git("pull", "--rebase", "origin", branch, check=False)
+    git("push", "-u", "origin", branch)
+    return "GitHub 업로드 완료"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--no-send", action="store_true", help="텔레그램을 보내지 않는다")
+    ap.add_argument("--no-publish", action="store_true", help="결과를 커밋·푸시하지 않는다")
+    ap.add_argument("--limit", type=int, help="시총 상위 N종목만 (시험용)")
+    a = ap.parse_args()
+    res = scan(a.limit)
+    if not res["rows"]:
+        print("주봉을 하나도 받지 못했습니다", file=sys.stderr)
+        return 1
+    text, state = compose(res, load_state())
+    print(text)
+    save(text, state)
+    if not a.no_send:
+        send_telegram(text)
+        print("텔레그램 전송 완료")
+    if not a.no_publish:
+        print(publish(state["date"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
