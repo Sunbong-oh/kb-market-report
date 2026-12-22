@@ -94,3 +94,23 @@ def test_is_partial_weekday():
     import leader_screen as ls
     assert ls.is_partial("20261216") is True    # 수요일 주봉 = 진행 중
     assert ls.is_partial("20261218") is False   # 지난 금요일 = 확정
+
+
+def test_wise_breaker_keeps_fnguide_cache(monkeypatch):
+    import datetime as dt
+    calls = []
+
+    def boom(code):
+        calls.append(code)
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(ls, "consensus_wise", boom)
+    monkeypatch.setattr(ls, "consensus_naver", lambda code: {2025: 1.0, 2026: 2.0})
+    monkeypatch.setattr(ls, "_WISE", {"fail": 0, "off": False})
+    monkeypatch.setattr(ls.time, "sleep", lambda s: None)
+    cache = {"A": {"t": "2026-12-01", "op": {"2027": 9.0}, "src": "FnGuide"}}
+    rows = [{"code": c} for c in ["A", "B", "C", "D", "E"]]
+    ls.fetch_cons(rows, cache, dt.date(2026, 12, 22))
+    assert ls.wise_off()                                  # 연속 실패로 꺼짐
+    assert cache["A"]["src"] == "FnGuide"                  # FnGuide 2년치를 네이버로 덮지 않음
+    assert len(calls) <= ls.WISE_MAX_FAIL + 2             # 꺼진 뒤에는 더 묻지 않음 (스레드 3개 동시 진행분만)

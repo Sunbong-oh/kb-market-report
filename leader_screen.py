@@ -37,6 +37,7 @@ import re
 import statistics
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -50,6 +51,7 @@ OUT_DIR = ROOT / "leader_screen"
 WATCH_FILE = ROOT / "leader_watch.json"
 STATE_FILE = OUT_DIR / "state.json"
 CONS_FILE = OUT_DIR / "cons.json"        # 연간 컨센서스 캐시 {code: {"t": "YYYY-MM-DD", "op": {연도: 억원}, "src": ...}}
+CONS_PC_FILE = OUT_DIR / "cons_pc.json"  # 회사 PC 실행기(leader-cons.yml)가 leader-cons 브랜치에 올린 캐시
 JSON_FILE = OUT_DIR / "latest.json"      # 홈페이지(market-dashboard /leader/)가 읽는 전체 결과
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36"
 API = "https://m.stock.naver.com/api"
@@ -75,12 +77,12 @@ def now() -> datetime:
 
 # ── 받기 ─────────────────────────────────────────────────────────────
 
-def _get(url: str, headers: dict | None = None, opener=None, tries: int = 3) -> bytes:
+def _get(url: str, headers: dict | None = None, opener=None, tries: int = 3, timeout: float = 20) -> bytes:
     last = None
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
-            with (opener.open(req, timeout=20) if opener else urllib.request.urlopen(req, timeout=20)) as r:
+            with (opener.open(req, timeout=timeout) if opener else urllib.request.urlopen(req, timeout=timeout)) as r:
                 return r.read()
         except Exception as e:  # 네트워크가 잠깐 끊기는 일이 있다
             last = e
@@ -131,14 +133,14 @@ def consensus_wise(code: str) -> dict[int, float]:
     jar = http.cookiejar.CookieJar()
     op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     main = f"{WISE}c1010001.aspx?cmp_cd={code}"
-    page = _get(main, opener=op).decode("utf-8", "replace")
+    page = _get(main, opener=op, tries=2, timeout=12).decode("utf-8", "replace")
     enc = re.search(r"encparam: '([^']*)'", page)
     sid = re.search(r"id: '([^']*)'", page)
     if not enc:
         return {}
     url = (f"{WISE}ajax/cF1001.aspx?cmp_cd={code}&fin_typ=0&freq_typ=Y"
            f"&encparam={enc.group(1)}&id={sid.group(1) if sid else ''}")
-    t = _get(url, {"Referer": main}, opener=op).decode("utf-8", "replace")
+    t = _get(url, {"Referer": main}, opener=op, tries=2, timeout=12).decode("utf-8", "replace")
     years = [int(y) for y in re.findall(r"(20\d\d)/12", t)]
     row = re.search(r"영업이익\(발표기준\).*?</tr>", t, re.S)
     if not years or not row:
@@ -157,13 +159,32 @@ def consensus_naver(code: str) -> dict[int, float]:
     return {}
 
 
+# GitHub 서버(해외 데이터센터 IP)에서는 WiseReport 가 응답하지 않는다(2026-12-22 확인: 전부 시간 초과).
+# 연속 WISE_MAX_FAIL 번 실패하면 이번 실행에서는 더 묻지 않고 캐시(cons.json)를 쓴다 → 회사 PC 실행기(leader-cons.yml)가 채운다.
+WISE_MAX_FAIL = 3
+_WISE = {"fail": 0, "off": False}
+_WISE_LOCK = threading.Lock()
+
+
+def wise_off() -> bool:
+    return _WISE["off"]
+
+
 def consensus(code: str) -> tuple[dict[int, float], str]:
-    try:
-        d = consensus_wise(code)
-        if d:
-            return d, "FnGuide"
-    except Exception as e:
-        print("  WiseReport 실패:", code, type(e).__name__, e, flush=True)
+    if not _WISE["off"]:
+        try:
+            d = consensus_wise(code)
+            with _WISE_LOCK:
+                _WISE["fail"] = 0
+            if d:
+                return d, "FnGuide"
+        except Exception as e:
+            print("  WiseReport 실패:", code, type(e).__name__, e, flush=True)
+            with _WISE_LOCK:
+                _WISE["fail"] += 1
+                if _WISE["fail"] >= WISE_MAX_FAIL and not _WISE["off"]:
+                    _WISE["off"] = True
+                    print(f"  WiseReport {WISE_MAX_FAIL}번 연속 실패 → 이번 실행은 캐시만 씁니다", flush=True)
     try:
         return consensus_naver(code), "네이버"
     except Exception as e:
@@ -286,15 +307,85 @@ def load_watch() -> list[dict]:
 
 
 def load_cons() -> dict:
-    try:
-        return json.loads(CONS_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    """컨센서스 캐시. cons.json(지난 실행) + cons_pc.json(회사 PC 실행기가 채운 것)을 합쳐 더 새 것을 쓴다.
+    같은 날이면 FnGuide(2년 앞) 를 네이버(1년 앞)보다 앞세운다."""
+    out: dict = {}
+    for f in (CONS_FILE, CONS_PC_FILE):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for code, c in d.items():
+            o = out.get(code)
+            if not o or (c.get("t", ""), c.get("src") == "FnGuide") > (o.get("t", ""), o.get("src") == "FnGuide"):
+                out[code] = c
+    return out
 
 
 def save_cons(cache: dict) -> None:
     OUT_DIR.mkdir(exist_ok=True)
     CONS_FILE.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+
+
+def fetch_cons(rows: list[dict], cache: dict, today) -> int:
+    """rows 의 컨센서스를 받아 cache 에 넣는다. 받은 개수를 돌려준다.
+    WiseReport 가 막힌 뒤에는 캐시에 이미 있는 종목은 건드리지 않는다(네이버 1년치로 FnGuide 2년치를 덮지 않게)."""
+    n = [0]
+
+    def one(r: dict) -> None:
+        code = r["code"]
+        if wise_off() and code in cache:
+            return
+        op, src = consensus(code)
+        old = cache.get(code) or {}
+        if src == "네이버" and old.get("src") == "FnGuide":
+            return
+        if op or code not in cache:
+            cache[code] = {"t": today.isoformat(), "op": {str(k): v for k, v in op.items()}, "src": src}
+            n[0] += 1
+        time.sleep(0.3)
+
+    with ThreadPoolExecutor(3) as ex:
+        list(ex.map(one, rows))
+    return n[0]
+
+
+def cons_only(budget: int) -> int:
+    """컨센서스 캐시만 채운다 (회사 PC 실행기용, leader-cons.yml). 대상은 지난 결과(latest.json)의 종목, 없으면 업종 API."""
+    today = now().date()
+    cache = load_cons()
+    try:
+        j = json.loads(JSON_FILE.read_text(encoding="utf-8"))
+        rows = [{"code": r["c"], "cap": r.get("cap", 0), "hot": r.get("fresh")} for r in j["rows"]]
+        rows += [{"code": r["c"], "cap": 0, "hot": True} for r in j.get("short", [])]
+    except (OSError, ValueError, KeyError):
+        rows = [{"code": u["code"], "cap": u["cap"], "hot": False} for u in universe()]
+    have = {r["code"] for r in rows}
+    for w in load_watch():
+        if w["code"] in have:
+            next(r for r in rows if r["code"] == w["code"])["hot"] = True
+        else:
+            rows.append({"code": w["code"], "cap": 0, "hot": True})
+
+    def age(code: str) -> int:
+        try:
+            return (today - datetime.strptime(cache[code]["t"], "%Y-%m-%d").date()).days
+        except (KeyError, ValueError):
+            return 9999
+
+    hot = [r for r in rows if r["hot"] and age(r["code"]) >= 1]
+    rest = sorted((r for r in rows if not r["hot"] and age(r["code"]) >= CONS_FRESH_DAYS),
+                  key=lambda r: (-age(r["code"]), -r["cap"]))[:max(0, budget - len(hot))]
+    t0 = time.time()
+    print(f"컨센서스만: {len(hot)}+{len(rest)}개 (캐시 {len(cache)}개)", flush=True)
+    n = fetch_cons(hot + rest, cache, today)
+    CONS_PC_FILE.parent.mkdir(exist_ok=True)
+    CONS_PC_FILE.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+    print(f"끝: {n}개 갱신, 캐시 {len(cache)}개 ({time.time() - t0:.0f}초)", flush=True)
+    if wise_off():
+        print("WiseReport 에 닿지 않습니다 (해외 IP?)", file=sys.stderr)
+        return 1
+    return 0
 
 
 def load_state() -> dict:
@@ -357,14 +448,7 @@ def scan(limit: int | None = None) -> dict:
                   key=lambda r: (-age(r["code"]), -r["cap"]))[:0 if limit else CONS_BUDGET]
     print(f"컨센서스 {len(must)}+{len(rest)}개 받는 중 (캐시 {len(cache)}개)...", flush=True)
 
-    def fetch(r: dict) -> None:
-        op, src = consensus(r["code"])
-        if op or r["code"] not in cache:
-            cache[r["code"]] = {"t": today.isoformat(), "op": {str(k): v for k, v in op.items()}, "src": src}
-        time.sleep(0.3)
-
-    with ThreadPoolExecutor(3) as ex:
-        list(ex.map(fetch, must + rest))
+    fetch_cons(must + rest, cache, today)
     for r in rows:
         c = cache.get(r["code"]) or {}
         op = {int(k): v for k, v in (c.get("op") or {}).items()}
@@ -576,7 +660,11 @@ def main() -> int:
     ap.add_argument("--no-send", action="store_true", help="텔레그램을 보내지 않는다")
     ap.add_argument("--no-publish", action="store_true", help="결과를 커밋·푸시하지 않는다")
     ap.add_argument("--limit", type=int, help="시총 상위 N종목만 (시험용)")
+    ap.add_argument("--cons-only", action="store_true", help="컨센서스 캐시(cons_pc.json)만 채운다 (회사 PC 실행기)")
+    ap.add_argument("--cons-budget", type=int, default=1500, help="--cons-only 한 번에 받을 최대 종목 수")
     a = ap.parse_args()
+    if a.cons_only:
+        return cons_only(a.cons_budget)
     res = scan(a.limit)
     if not res["rows"]:
         print("주봉을 하나도 받지 못했습니다", file=sys.stderr)

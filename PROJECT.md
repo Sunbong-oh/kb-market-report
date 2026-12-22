@@ -95,7 +95,11 @@ app/
 - 결과는 **leader-live 브랜치**(커밋 하나로 덮어쓰기)에 `latest.json`·`latest.md`·`state.json`(지난주 업종 순위)·`cons.json`(컨센서스 캐시)로 올린다. main 에는 커밋하지 않는다.
 - 홈페이지 market-dashboard `/leader/`('주도주' 메뉴)가 열 때마다 latest.json 을 raw 주소로 바로 읽는다.
 - 텔레그램은 금요일 실행만(주봉 확정). 수동 실행은 '텔레그램으로 보낼까요?' 선택.
-- 컨센서스는 후보·관심 종목은 3일, 나머지는 7일 지나면 다시 받는다(하루 300종목 한도, 한 주면 전 종목이 돈다).
+- **실적 추정치(FnGuide/WiseReport)는 GitHub 서버(해외 IP)에서 막힌다**(2026-12-22 첫 실행: 전부 시간 초과 → 45분 제한으로 취소). 그래서
+  회사 PC 실행기(`[self-hosted, windows]`)에서 `leader-cons.yml`(평일 16:30 KST, `python leader_screen.py --cons-only`)이 받아
+  **leader-cons 브랜치 `cons_pc.json`**에 올리고, 끝나면 leader-screen.yml 을 텔레그램 없이 다시 돌린다.
+  leader-screen.yml 은 WiseReport 3번 연속 실패면 바로 캐시(cons.json + cons_pc.json, 더 새 것)만 쓴다.
+  PC 가 꺼져 있으면 추정치가 갱신되지 않을 뿐 주봉·탈락 신호는 매일 갱신된다.
 - 판정은 원자료(한규범 PDF) 기준만 쓴다(2026-12-22 사용자 지시): 후보 = 정배열 + 내년 델타 플러스 + 업종 Top 10(정배열 후 1년 안). 탈락 = 델타 음전환·정배열 2년(공세종말점 접근) → 4-13주 DC(경고) → 4-26주 DC(확정). 4주선 이탈 같은 추가 규칙은 넣지 않는다.
 - 관심 종목은 `leader_watch.json` 을 고치면 다음 실행부터 텔레그램·홈페이지 기본 목록에 반영된다.
 
