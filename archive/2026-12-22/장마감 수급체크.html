@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 라이트/다크를 페이지가 직접 처리한다고 알려, 텔레그램·안드로이드 웹뷰의 강제 다크(흰 글씨) 변환을 막는다 -->
+  <meta name="color-scheme" content="light dark">
+  <title>KB 주식매매</title>
+  <style>
+:root {
+  --bg: #f4f5f7;
+  --card: #ffffff;
+  --ink: #1b1f24;
+  --muted: #7a828c;
+  --line: #e7e9ec;
+  --kb: #ffbc00;
+  --kb-ink: #544a3d;
+  --up: #d93b3b;
+  --down: #2f6fdb;
+  --flat: #6b7280;
+  --ok: #178a4c;
+  --ok-bg: #e8f6ee;
+  --bad-bg: #fdecec;
+  --warn-bg: #fff6dc;
+  --radius: 12px;
+  color-scheme: light dark;
+  --foreign: #e03131;
+  --inst: #16a085;
+  --indiv: #e08a00;
+  --label: #15803d;  /* 코스피·코스닥·선물 등 구분 이름 (초록) */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111317;
+    --card: #1a1d22;
+    --ink: #e8eaed;
+    --muted: #8b939d;
+    --line: #2a2e35;
+    --up: #ff6b6b;
+    --down: #5b9bff;
+    --ok: #4ccf88;
+    --ok-bg: #16301f;
+    --bad-bg: #3a1c1c;
+    --warn-bg: #3a3116;
+    --foreign: #ff5c5c;
+    --inst: #3fd1b0;
+    --indiv: #ffb13d;
+    --label: #4ade80;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.45 "Pretendard", "Malgun Gothic", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+code { font-size: 12px; }
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 20px; background: var(--card); border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 5;
+}
+.brand { font-weight: 800; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.brand small { color: var(--muted); font-weight: 500; font-size: 12px; }
+.logo { background: var(--kb); color: var(--kb-ink); border-radius: 6px; padding: 2px 7px; font-size: 15px; }
+.badges { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.badge { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
+.badge.live { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.badge.demo { background: var(--warn-bg); border-color: transparent; }
+.badge.paper { background: var(--bg); }
+.badge.rule-on { background: var(--bad-bg); color: var(--up); border-color: transparent; font-weight: 600; }
+.clock { font-size: 12px; color: var(--muted); margin-left: 4px; }
+
+.banner { margin: 12px 20px 0; padding: 10px 14px; border-radius: 10px; background: var(--warn-bg); font-size: 13px; }
+
+.grid {
+  display: grid; gap: 14px; padding: 14px 20px 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.span-2 { grid-column: span 2; }
+.span-3 { grid-column: span 3; }
+@media (max-width: 1080px) {
+  .grid { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; }
+  .span-2, .span-3 { grid-column: span 1; }
+}
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; min-width: 0; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.card h2 { font-size: 15px; margin: 0; }
+.muted { color: var(--muted); font-size: 12px; }
+/* 자료 출처 표시: KB OpenAPI가 막혀 네이버 증권으로 대신 만든 리포트 */
+.src-note { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--warn-bg);
+  color: #a35a00; font-size: 11px; font-weight: 700; letter-spacing: -.2px; }
+@media (prefers-color-scheme: dark) { .src-note { color: #ffd479; } }
+
+.up { color: var(--up); }
+.down { color: var(--down); }
+.flat { color: var(--flat); }
+
+/* 지수 */
+.index-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.index { padding: 10px 12px; border-radius: 10px; background: var(--bg); }
+.index .n { font-size: 15px; font-weight: 800; color: var(--label); letter-spacing: .2px; }
+.index .v { font-size: 20px; font-weight: 700; }
+/* 리포트 제목 띠: 날짜 + 장마감 수급 (주황색) */
+.report-title { display: none; }
+body.report .report-title {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  background: #f97316; color: #fff; border-radius: var(--radius); padding: 14px 18px;
+}
+.report-title .t { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
+.report-title .d { font-size: 15px; font-weight: 700; opacity: .95; }
+body.report .topbar { display: none; }  /* 제목 띠가 머리글 역할을 한다 */
+
+/* 텔레그램 리포트(?report=1): 매매창(주문·주문내역·모의매매 배지) 제외 */
+body.report .trade-only, body.report .badge.paper, body.report #rule-badge { display: none; }
+/* 리포트는 수치 중심: 분 단위 기록이 필요한 선물·지수 추이 차트는 뺀다 (선물 수급 수치는 '투자자별 순매수'에 있음) */
+body.report .hts, body.report #program-card { display: none; }
+
+/* 강세 테마 · 등락 종목수 */
+.theme-lead { margin: 0 0 6px; padding: 10px 12px; background: var(--bg); border-radius: 10px; font-size: 14px; line-height: 1.5; }
+.theme-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 2px 8px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.theme-row:last-child { border-bottom: 0; }
+.theme-row .rank { color: var(--muted); font-size: 12px; text-align: center; }
+.theme-row .tname { font-weight: 700; }
+.theme-row .why { margin-left: 8px; font-size: 12.5px; font-weight: 700; color: #d9480f; }
+.theme-row .why a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.theme-row .pct { font-weight: 800; }
+.theme-row .tsum { grid-column: 2 / 4; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.theme-row .tsum b { color: var(--ink); font-weight: 600; }
+.theme-row.issue { background: rgba(243, 152, 0, .12); margin: 0 -8px; padding: 9px 8px; border-radius: 8px; }
+.theme-row.issue .tname small { font-size: 11px; font-weight: 800; color: #fff; background: #F39800; padding: 1px 6px; border-radius: 6px; vertical-align: 1px; }
+.theme-row.issue .tsum a { color: var(--muted); text-decoration: underline; }
+.tv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.tv-col .sub-head { margin-top: 0; }
+.tv-row { display: grid; grid-template-columns: 16px 1fr auto; gap: 0 6px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.tv-row:last-child { border-bottom: 0; }
+.tv-row .rank { color: var(--muted); font-size: 11.5px; text-align: center; }
+.tv-row .tv-n { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-row .pct { font-weight: 800; font-size: 12.5px; }
+.tv-row .tv-v { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
+.sub-head { font-size: 14px; margin: 16px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.bb { margin-bottom: 14px; }
+.bb-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+.bb-head b { font-size: 15px; font-weight: 800; color: var(--label); }
+.bb-bar { display: flex; height: 26px; border-radius: 6px; overflow: hidden; background: var(--bg); }
+.bb-bar span { display: flex; align-items: center; justify-content: center; min-width: 0; color: #fff; font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.bb-bar .u { background: var(--up); }
+.bb-bar .s { background: var(--flat); }
+.bb-bar .d { background: var(--down); }
+.bb-foot { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+.mini { width: 100%; height: 64px; display: block; margin-top: 8px; }
+.mini text { fill: var(--muted); font-size: 10px; }
+.mini-note { font-size: 11px; min-height: 0; }
+.breadth { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--muted); }
+
+/* 테이블 */
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 6px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tbl tr:last-child td { border-bottom: none; }
+.tbl .r { text-align: right; }
+.tbl.click tbody tr { cursor: pointer; }
+.tbl.click tbody tr:hover { background: var(--bg); }
+.card { overflow-x: auto; }
+
+/* 종목 */
+.search { display: flex; gap: 6px; }
+.search input { width: 170px; }
+.search-box { position: relative; }
+.suggest {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 10; min-width: 100%; width: max-content; max-width: 280px;
+  margin: 0; padding: 4px; list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / .14);
+}
+.suggest li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 10px; border-radius: 7px; cursor: pointer; font-size: 14px; }
+.suggest li .c { color: var(--muted); font-size: 12px; }
+.suggest li.on, .suggest li:hover { background: var(--bg); }
+.suggest li.none { color: var(--muted); cursor: default; }
+input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; }
+button { padding: 7px 14px; border: 0; border-radius: 8px; background: var(--kb); color: var(--kb-ink); font: inherit; font-weight: 700; cursor: pointer; }
+button.ghost { background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 500; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.quick { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.quick button { background: var(--bg); color: var(--ink); font-weight: 500; font-size: 12px; padding: 4px 10px; border: 1px solid var(--line); }
+.quote-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.quote-head .name { font-size: 18px; font-weight: 700; }
+.quote-head .price { font-size: 30px; font-weight: 800; }
+.quote-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 16px; margin-top: 12px; }
+.kv { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--line); padding: 3px 0; font-size: 13px; }
+.kv span:first-child { color: var(--muted); }
+
+/* 주문 */
+.rule-box { padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-bottom: 12px; }
+.rule-box.ok { background: var(--ok-bg); color: var(--ok); }
+.rule-box.block { background: var(--bad-bg); color: var(--up); font-weight: 600; }
+.order-form { display: grid; gap: 10px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.seg input { display: none; }
+.seg span { display: block; text-align: center; padding: 8px; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; font-weight: 700; }
+.seg input:checked + .buy { background: var(--up); color: #fff; border-color: var(--up); }
+.seg input:checked + .sell { background: var(--down); color: #fff; border-color: var(--down); }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.field input { width: 140px; text-align: right; }
+/* 입력칸 글자색을 강제로 지정 (웹뷰 강제 다크에서 흰 글씨·흰 배경이 되지 않도록) */
+.order-form input[type=text] {
+  color: var(--ink); -webkit-text-fill-color: var(--ink); background: var(--card);
+  font-size: 17px; font-weight: 700; opacity: 1;
+}
+.stepper { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.stepper input { width: 120px; border: 0; border-radius: 0; text-align: center; }
+.stepper .step { background: var(--bg); color: var(--ink); border-radius: 0; padding: 0 14px; font-size: 18px; font-weight: 700; }
+.seg-type span { padding: 6px; font-weight: 600; font-size: 13px; }
+.seg-type input:checked + span { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.price-hint { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-top: -4px; }
+button.link { background: none; color: var(--down); padding: 0; font-weight: 600; font-size: 12px; white-space: nowrap; }
+#price-field.disabled { opacity: .45; pointer-events: none; }
+.pill.open { background: var(--warn-bg); color: var(--ink); }
+.pill.cancelled { background: var(--bg); color: var(--muted); }
+button.mini-btn { padding: 2px 8px; font-size: 11px; font-weight: 600; background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+.est { font-size: 13px; color: var(--muted); text-align: right; }
+.order-msg { font-size: 13px; min-height: 20px; }
+.order-msg.ok { color: var(--ok); }
+.order-msg.bad { color: var(--up); }
+
+/* 프로그램 / 수급 바 */
+.pgm { display: grid; gap: 8px; }
+.bar-row { display: grid; grid-template-columns: 70px 1fr 90px; align-items: center; gap: 8px; font-size: 13px; }
+.bar-track { position: relative; height: 14px; background: var(--bg); border-radius: 4px; }
+.bar-track::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--line); }
+.bar { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.bar.pos { left: 50%; background: var(--up); }
+.bar.neg { right: 50%; background: var(--down); }
+.bar-row .val { text-align: right; font-weight: 600; }
+.inv-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 700px) { .inv-cols { grid-template-columns: 1fr; } }
+.inv-cols h3, .inv-group h3 { font-size: 15px; margin: 0 0 8px; color: var(--label); font-weight: 800; }
+.bar-row.hl { font-weight: 700; }
+
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.tabs button { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; font-size: 12px; padding: 4px 10px; }
+.tabs button.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+
+.spark { width: 100%; height: 70px; margin-top: 8px; }
+.legend { font-size: 11px; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+.legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: -6px; }
+.l3 { background: var(--kb); }
+.l10 { background: var(--down); }
+
+.col { display: grid; gap: 14px; align-content: start; min-width: 0; }
+@media (max-width: 1080px) { .col { grid-column: span 1; } }
+
+.macro { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }  /* 환율 · 금리를 좌우로 나란히 */
+.stat { background: var(--bg); border-radius: 10px; padding: 12px 12px; min-width: 0; }
+.stat .n { font-size: 15px; font-weight: 800; color: var(--label); }
+.stat .n .muted { display: block; font-size: 11px; }
+.stat .v { font-size: 22px; font-weight: 800; }
+.stat > div:last-child > div:last-child { font-size: 13px; }
+
+/* 선물 분봉 */
+.fut-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.fut-head .price { font-size: 24px; font-weight: 800; }
+.fut-head .flow { font-size: 13px; color: var(--muted); }
+.fut-head .flow b { font-size: 15px; }
+.chart-wrap { position: relative; }
+.fut-chart { width: 100%; height: 320px; display: block; } /* 실제 높이는 JS가 폭에 맞춰 설정 */
+.fut-chart text { fill: var(--muted); font-size: 11px; }
+.fut-chart.narrow text { font-size: 9.5px; }
+.fut-chart .grid line { stroke: var(--line); }
+.fut-chart .cross { stroke: var(--muted); stroke-dasharray: 3 3; }
+.tip {
+  position: absolute; top: 6px; pointer-events: none; background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgb(0 0 0 / .12); white-space: nowrap;
+}
+.legend { flex-wrap: wrap; gap: 14px; margin-top: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 4px; }
+.sw { width: 8px; height: 10px; border-radius: 1px; }
+.up-bg { background: var(--up); }
+.down-bg { background: var(--down); }
+.ln { width: 14px; height: 3px; border-radius: 2px; }
+.ln.foreign { background: var(--foreign); }
+.ln.inst { background: var(--inst); }
+.ln.indiv { background: var(--indiv); }
+.ln.fut { background: var(--ink); }
+
+/* HTS 0783 투자자별매매동향-추이 스타일 */
+.hts-table-wrap { overflow-x: auto; margin-bottom: 8px; }
+.hts-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.hts-table th, .hts-table td { border: 1px solid var(--line); padding: 5px 10px; text-align: right; white-space: nowrap; }
+.hts-table th { background: var(--bg); font-weight: 600; text-align: center; }
+.hts-table td:first-child { text-align: center; color: var(--muted); background: var(--bg); }
+.hts-chart { display: grid; grid-template-columns: minmax(0, 1fr) 76px; border: 1px solid var(--line); }
+.hts-chart .chart-wrap { border-right: 1px solid var(--line); }
+.hts-checks { display: flex; flex-direction: column; gap: 14px; padding: 12px 8px; font-size: 13px; }
+.hts-checks label { display: flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; }
+.hts-checks input { accent-color: var(--series, var(--ink)); }
+.hts-checks .sw2 { width: 10px; height: 3px; border-radius: 2px; }
+@media (max-width: 700px) {
+  .hts-chart { grid-template-columns: 1fr; }
+  .hts-chart .chart-wrap { border-right: 0; border-bottom: 1px solid var(--line); }
+  .hts-checks { flex-direction: row; flex-wrap: wrap; gap: 12px; }
+}
+.inv-group + .inv-group { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.inv-group > h4 { margin: 0 0 10px; font-size: 13px; }
+.scale-note { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 4px; white-space: nowrap; }
+/* 콜옵션 · 풋옵션은 폰에서도 항상 좌우로 나란히 */
+.inv-cols.pair { grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+.inv-cols.pair .bar-row { grid-template-columns: 44px 1fr 46px; gap: 6px; font-size: 12.5px; }
+.inv-cols.two { grid-template-columns: repeat(2, 1fr); }
+.inv-cols.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 900px) { .inv-cols.two, .inv-cols.three { grid-template-columns: 1fr; } }
+
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.summary div { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.summary .n { font-size: 12px; color: var(--muted); }
+.summary .v { font-size: 18px; font-weight: 700; }
+.pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+.pill.filled { background: var(--ok-bg); color: var(--ok); }
+.pill.rejected { background: var(--bad-bg); color: var(--up); }
+.err { color: var(--up); font-size: 13px; }
+.empty { color: var(--muted); font-size: 13px; padding: 10px 0; }
+.foot { text-align: center; color: var(--muted); font-size: 12px; padding: 0 20px 24px; }
+
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">KB</span> 주식매매 <small>OpenAPI</small></div>
+  <div class="badges">
+    <span id="mode-badge" class="badge"></span>
+    <span class="badge paper">모의매매</span>
+    <span id="rule-badge" class="badge"></span>
+    <span id="clock" class="clock"></span>
+  </div>
+</header>
+
+<div id="snapshot-banner" class="banner" hidden></div>
+<div id="demo-banner" class="banner" hidden>
+  데모 모드: <code>.env</code>에 KB_OPENAPI_APP_KEY / KB_OPENAPI_APP_SECRET이 없어 <b>가짜 데이터</b>를 표시합니다.
+</div>
+
+<main class="grid">
+  <!-- 리포트 제목 띠 (텔레그램 리포트·스냅샷에서만 보임) -->
+  <section class="report-title span-3" id="report-title"></section>
+
+  <!-- 지수 / 환율·금리 -->
+  <section class="card span-2">
+    <div class="card-head"><h2>시장 지수</h2><span class="muted" id="market-time"></span></div>
+    <div id="indices" class="index-row"></div>
+    <div id="breadth" class="breadth"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>환율 · 금리</h2></div>
+    <div class="macro">
+      <div class="stat"><div class="n">원/달러 <span class="muted" id="usd-src">IVA60190</span></div><div id="usdkrw"></div></div>
+      <div class="stat"><div class="n">국고채 10년 <span class="muted" id="bond-date">IVA10370</span></div><div id="tsy10"></div></div>
+    </div>
+  </section>
+
+  <!-- 선물 분봉 -->
+  <section class="card span-3 hts">
+    <div class="card-head">
+      <h2>투자자별 매매동향 · 추이 <span class="muted" id="fut-name"></span></h2>
+      <span class="muted">지수선물 · 시간별 · 누적 · 금액(억원)</span>
+    </div>
+    <div id="fut-head" class="fut-head"></div>
+    <div class="hts-table-wrap"><table class="hts-table" id="fut-table"></table></div>
+    <div class="hts-chart">
+      <div class="chart-wrap">
+        <svg id="fut-chart" class="fut-chart" role="img" aria-label="KOSPI200 선물지수와 투자자별 선물 순매수 추이"></svg>
+        <div id="fut-tip" class="tip" hidden></div>
+      </div>
+      <div class="hts-checks" id="fut-checks"></div>
+    </div>
+    <p class="muted" id="fut-note"></p>
+  </section>
+
+  <!-- 종목 -->
+  <div class="col span-2 trade-only">
+    <section class="card">
+      <div class="card-head">
+        <h2>종목 현재가</h2>
+        <form id="search" class="search" role="search">
+          <div class="search-box">
+            <input id="code" placeholder="종목명 (예: 삼성전자)" value="삼성전자" autocomplete="off"
+                   role="combobox" aria-expanded="false" aria-controls="suggest" aria-label="종목명 또는 코드">
+            <ul id="suggest" class="suggest" role="listbox" hidden></ul>
+          </div>
+          <button type="submit">조회</button>
+        </form>
+      </div>
+      <div class="quick" id="quick"></div>
+      <div id="quote" class="quote"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>종목 프로그램 매매 추이</h2><span class="muted" id="pgm-stock-name"></span></div>
+      <table class="tbl" id="program-stock"></table>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card trade-only">
+      <div class="card-head"><h2>주문</h2><span class="muted" id="order-name"></span></div>
+      <div id="rule-box" class="rule-box"></div>
+      <form id="order-form" class="order-form">
+        <div class="seg">
+          <label><input type="radio" name="side" value="buy" checked><span class="buy">매수</span></label>
+          <label><input type="radio" name="side" value="sell"><span class="sell">매도</span></label>
+        </div>
+        <div class="seg seg-type">
+          <label><input type="radio" name="otype" value="limit" checked><span>지정가</span></label>
+          <label><input type="radio" name="otype" value="market"><span>시장가</span></label>
+        </div>
+        <div class="field" id="price-field">
+          <span>가격</span>
+          <div class="stepper">
+            <button type="button" class="step" data-target="price" data-dir="-1" aria-label="가격 한 호가 내리기">−</button>
+            <input id="price" type="text" inputmode="numeric" autocomplete="off" aria-label="지정가">
+            <button type="button" class="step" data-target="price" data-dir="1" aria-label="가격 한 호가 올리기">+</button>
+          </div>
+        </div>
+        <div class="price-hint"><span id="tick-hint"></span><button type="button" class="link" id="use-current">현재가 입력</button></div>
+        <div class="field">
+          <span>수량</span>
+          <div class="stepper">
+            <button type="button" class="step" data-target="qty" data-dir="-1" aria-label="수량 줄이기">−</button>
+            <input id="qty" type="text" inputmode="numeric" autocomplete="off" value="10" aria-label="수량">
+            <button type="button" class="step" data-target="qty" data-dir="1" aria-label="수량 늘리기">+</button>
+          </div>
+        </div>
+        <div class="est" id="est"></div>
+        <div class="est" id="power"></div>
+        <button type="submit" id="order-btn">주문</button>
+        <div id="order-msg" class="order-msg"></div>
+      </form>
+    </section>
+
+    <section class="card" id="program-card">
+      <div class="card-head"><h2>프로그램 매매 (시장)</h2><span class="muted">IVSA0070</span></div>
+      <div id="program-market"></div>
+    </section>
+  </div>
+
+  <!-- 수급 -->
+  <section class="card span-3">
+    <div class="card-head"><h2>투자자별 매매동향 (오늘)</h2><span class="muted">현물 · 선물 · 옵션</span></div>
+    <div id="investors"></div>
+  </section>
+
+  <!-- 오늘의 강세 테마 · 등락 종목수 -->
+  <section class="card span-3" id="themes-card">
+    <div class="card-head"><h2>오늘의 강세 테마</h2><span class="muted" id="themes-source"></span></div>
+    <div id="themes"></div>
+    <h3 class="sub-head">등락 종목수</h3>
+    <div id="breadth-bars"></div>
+  </section>
+
+  <!-- 거래대금 상위 -->
+  <section class="card span-3" id="topvalue-card">
+    <div class="card-head"><h2>거래대금 상위</h2><span class="muted" id="topvalue-source">코스피 · 코스닥 각 10종목 (ETF 제외)</span></div>
+    <div id="topvalue"></div>
+  </section>
+
+  <section class="card span-3 trade-only">
+    <div class="card-head"><h2>주문 내역</h2><span class="muted">규칙에 의해 거절된 주문도 기록됩니다</span></div>
+    <table class="tbl" id="orders"></table>
+  </section>
+</main>
+
+<footer class="foot">
+  데이터: KB증권 OpenAPI (B2C 투자정보) · 주문은 로컬 모의매매이며 실제 계좌와 연동되지 않습니다.
+</footer>
+<script>
+window.__SNAPSHOT__ = {"/api/status": {"demo_mode": false, "trading_mode": "paper", "now": "2026-12-22 15:52:03", "rule": {"window": "09:00~10:00", "active": false, "max_change_pct": 0.0}}, "/api/market": {"time": "20261222", "indices": [{"id": "KGG01P", "name": "KOSPI", "value": 5173.41, "change": -116.93, "change_pct": -2.21}, {"id": "QGG01P", "name": "KOSDAQ", "value": 744.27, "change": -14.92, "change_pct": -1.97}, {"id": "CME@NQ", "name": "NASDAQ선물", "value": 28006.25, "change": -171.25, "change_pct": -0.61}, {"id": "A0173000", "name": "KOSPI200 선물", "value": 785.45, "change": -22.55, "change_pct": -2.79}], "program": {"arbitrage": -17941, "non_arbitrage": -581593, "total": -599534}, "investors": [{"code": "0008", "name": "개인", "kospi": 10046, "kosdaq": 3168, "futures": 53, "call": -3, "put": -5}, {"code": "0009", "name": "외국인", "kospi": -11357, "kosdaq": -1498, "futures": 1120, "call": -7, "put": 3}, {"code": "0018", "name": "기관계", "kospi": 59, "kosdaq": -1499, "futures": -1496, "call": 9, "put": 4}, {"code": "0001", "name": "금융투자", "kospi": 527, "kosdaq": -303, "futures": 2126, "call": 9, "put": 4}, {"code": "0003", "name": "투신", "kospi": -580, "kosdaq": -539, "futures": -3832, "call": 0, "put": 0}, {"code": "0004", "name": "은행", "kospi": 48, "kosdaq": -13, "futures": 8, "call": 0, "put": 0}], "futures": {"code": "A0173000", "name": "KOSPI200 선물 202703", "price": 785.45, "change": -22.55, "change_pct": -2.79, "volume": 104836, "open_interest": 152130}, "breadth": {"kospi": {"ulmt": 0, "up": 486, "unchng": 71, "dwn": 378, "llmt": 0}, "kosdaq": {"ulmt": 5, "up": 573, "unchng": 192, "dwn": 1068, "llmt": 1}}}, "/api/macro": {"usd_krw": {"rate": 1343.1, "change": 8.1, "change_pct": 0.61, "time": "154706"}, "treasury_10y": {"date": "20261222", "time": "15:49", "yield": 3.65, "change": -0.01, "source": "naver"}}, "/api/indices/intraday": {"KGG01P": {"date": "20261222", "prev_close": 5290.34, "points": [{"t": "0900", "c": 5274.68}, {"t": "0901", "c": 5287.04}, {"t": "0902", "c": 5286.73}, {"t": "0903", "c": 5286.71}, {"t": "0904", "c": 5281.88}, {"t": "0905", "c": 5267.7}, {"t": "0906", "c": 5266.01}, {"t": "0907", "c": 5260.36}, {"t": "0908", "c": 5254.85}, {"t": "0909", "c": 5259.31}, {"t": "0910", "c": 5249.03}, {"t": "0911", "c": 5248.71}, {"t": "0912", "c": 5248.11}, {"t": "0913", "c": 5242.85}, {"t": "0914", "c": 5243.32}, {"t": "0915", "c": 5242.26}, {"t": "0916", "c": 5237.89}, {"t": "0917", "c": 5235.23}, {"t": "0918", "c": 5221.67}, {"t": "0919", "c": 5225.4}, {"t": "0920", "c": 5234.86}, {"t": "0921", "c": 5238.5}, {"t": "0922", "c": 5238.64}, {"t": "0923", "c": 5240.61}, {"t": "0924", "c": 5243.05}, {"t": "0925", "c": 5235.09}, {"t": "0926", "c": 5240.28}, {"t": "0927", "c": 5232.94}, {"t": "0928", "c": 5232.11}, {"t": "0929", "c": 5229.02}, {"t": "0930", "c": 5230.63}, {"t": "0931", "c": 5227.26}, {"t": "0932", "c": 5226.7}, {"t": "0933", "c": 5230.5}, {"t": "0934", "c": 5230.4}, {"t": "0935", "c": 5233.45}, {"t": "0936", "c": 5241.0}, {"t": "0937", "c": 5239.53}, {"t": "0938", "c": 5236.63}, {"t": "0939", "c": 5238.8}, {"t": "0940", "c": 5236.65}, {"t": "0941", "c": 5232.31}, {"t": "0942", "c": 5230.45}, {"t": "0943", "c": 5227.45}, {"t": "0944", "c": 5226.25}, {"t": "0945", "c": 5219.86}, {"t": "0946", "c": 5218.79}, {"t": "0947", "c": 5211.12}, {"t": "0948", "c": 5211.92}, {"t": "0949", "c": 5217.22}, {"t": "0950", "c": 5218.4}, {"t": "0951", "c": 5222.01}, {"t": "0952", "c": 5220.53}, {"t": "0953", "c": 5214.27}, {"t": "0954", "c": 5210.27}, {"t": "0955", "c": 5209.26}, {"t": "0956", "c": 5209.68}, {"t": "0957", "c": 5206.3}, {"t": "0958", "c": 5208.38}, {"t": "0959", "c": 5210.87}, {"t": "1000", "c": 5202.61}, {"t": "1001", "c": 5193.34}, {"t": "1002", "c": 5199.62}, {"t": "1003", "c": 5196.99}, {"t": "1004", "c": 5196.47}, {"t": "1005", "c": 5194.35}, {"t": "1006", "c": 5193.49}, {"t": "1007", "c": 5190.37}, {"t": "1008", "c": 5187.99}, {"t": "1009", "c": 5186.28}, {"t": "1010", "c": 5188.08}, {"t": "1011", "c": 5194.47}, {"t": "1012", "c": 5198.58}, {"t": "1013", "c": 5195.37}, {"t": "1014", "c": 5192.55}, {"t": "1015", "c": 5202.67}, {"t": "1016", "c": 5207.14}, {"t": "1017", "c": 5204.97}, {"t": "1018", "c": 5208.38}, {"t": "1019", "c": 5209.57}, {"t": "1020", "c": 5214.86}, {"t": "1021", "c": 5219.19}, {"t": "1022", "c": 5216.42}, {"t": "1023", "c": 5212.75}, {"t": "1024", "c": 5211.13}, {"t": "1025", "c": 5217.28}, {"t": "1026", "c": 5220.82}, {"t": "1027", "c": 5214.93}, {"t": "1028", "c": 5215.67}, {"t": "1029", "c": 5216.64}, {"t": "1030", "c": 5218.98}, {"t": "1031", "c": 5218.3}, {"t": "1032", "c": 5212.88}, {"t": "1033", "c": 5214.31}, {"t": "1034", "c": 5214.8}, {"t": "1035", "c": 5220.49}, {"t": "1036", "c": 5218.61}, {"t": "1037", "c": 5217.62}, {"t": "1038", "c": 5218.7}, {"t": "1039", "c": 5220.62}, {"t": "1040", "c": 5219.72}, {"t": "1041", "c": 5215.75}, {"t": "1042", "c": 5215.91}, {"t": "1043", "c": 5218.65}, {"t": "1044", "c": 5221.13}, {"t": "1045", "c": 5220.76}, {"t": "1046", "c": 5222.61}, {"t": "1047", "c": 5221.17}, {"t": "1048", "c": 5218.89}, {"t": "1049", "c": 5221.89}, {"t": "1050", "c": 5218.71}, {"t": "1051", "c": 5219.29}, {"t": "1052", "c": 5217.36}, {"t": "1053", "c": 5217.89}, {"t": "1054", "c": 5217.04}, {"t": "1055", "c": 5217.86}, {"t": "1056", "c": 5216.23}, {"t": "1057", "c": 5215.76}, {"t": "1058", "c": 5210.4}, {"t": "1059", "c": 5211.4}, {"t": "1100", "c": 5211.67}, {"t": "1101", "c": 5212.94}, {"t": "1102", "c": 5209.76}, {"t": "1103", "c": 5212.95}, {"t": "1104", "c": 5212.7}, {"t": "1105", "c": 5213.1}, {"t": "1106", "c": 5211.9}, {"t": "1107", "c": 5209.94}, {"t": "1108", "c": 5208.99}, {"t": "1109", "c": 5210.29}, {"t": "1110", "c": 5206.08}, {"t": "1111", "c": 5202.87}, {"t": "1112", "c": 5205.12}, {"t": "1113", "c": 5205.55}, {"t": "1114", "c": 5206.09}, {"t": "1115", "c": 5204.44}, {"t": "1116", "c": 5203.19}, {"t": "1117", "c": 5200.33}, {"t": "1118", "c": 5199.42}, {"t": "1119", "c": 5200.68}, {"t": "1120", "c": 5193.76}, {"t": "1121", "c": 5190.33}, {"t": "1122", "c": 5186.36}, {"t": "1123", "c": 5190.48}, {"t": "1124", "c": 5192.36}, {"t": "1125", "c": 5195.42}, {"t": "1126", "c": 5194.16}, {"t": "1127", "c": 5195.19}, {"t": "1128", "c": 5193.69}, {"t": "1129", "c": 5193.48}, {"t": "1130", "c": 5185.06}, {"t": "1131", "c": 5181.36}, {"t": "1132", "c": 5185.66}, {"t": "1133", "c": 5187.19}, {"t": "1134", "c": 5193.12}, {"t": "1135", "c": 5200.23}, {"t": "1136", "c": 5198.19}, {"t": "1137", "c": 5200.2}, {"t": "1138", "c": 5200.93}, {"t": "1139", "c": 5205.33}, {"t": "1140", "c": 5205.31}, {"t": "1141", "c": 5205.51}, {"t": "1142", "c": 5205.78}, {"t": "1143", "c": 5203.29}, {"t": "1144", "c": 5202.13}, {"t": "1145", "c": 5203.21}, {"t": "1146", "c": 5204.63}, {"t": "1147", "c": 5203.94}, {"t": "1148", "c": 5201.34}, {"t": "1149", "c": 5200.15}, {"t": "1150", "c": 5196.67}, {"t": "1151", "c": 5196.54}, {"t": "1152", "c": 5197.29}, {"t": "1153", "c": 5197.96}, {"t": "1154", "c": 5199.56}, {"t": "1155", "c": 5200.67}, {"t": "1156", "c": 5203.49}, {"t": "1157", "c": 5206.27}, {"t": "1158", "c": 5204.74}, {"t": "1159", "c": 5204.01}, {"t": "1200", "c": 5201.15}, {"t": "1201", "c": 5200.86}, {"t": "1202", "c": 5198.98}, {"t": "1203", "c": 5197.67}, {"t": "1204", "c": 5191.25}, {"t": "1205", "c": 5193.27}, {"t": "1206", "c": 5192.51}, {"t": "1207", "c": 5190.86}, {"t": "1208", "c": 5190.36}, {"t": "1209", "c": 5192.67}, {"t": "1210", "c": 5190.28}, {"t": "1211", "c": 5192.93}, {"t": "1212", "c": 5193.64}, {"t": "1213", "c": 5196.51}, {"t": "1214", "c": 5197.24}, {"t": "1215", "c": 5197.33}, {"t": "1216", "c": 5195.34}, {"t": "1217", "c": 5195.49}, {"t": "1218", "c": 5193.23}, {"t": "1219", "c": 5196.31}, {"t": "1220", "c": 5195.8}, {"t": "1221", "c": 5198.92}, {"t": "1222", "c": 5201.95}, {"t": "1223", "c": 5203.03}, {"t": "1224", "c": 5202.28}, {"t": "1225", "c": 5201.97}, {"t": "1226", "c": 5202.21}, {"t": "1227", "c": 5203.29}, {"t": "1228", "c": 5204.17}, {"t": "1229", "c": 5206.16}, {"t": "1230", "c": 5207.71}, {"t": "1231", "c": 5206.66}, {"t": "1232", "c": 5202.57}, {"t": "1233", "c": 5200.9}, {"t": "1234", "c": 5203.44}, {"t": "1235", "c": 5205.08}, {"t": "1236", "c": 5204.0}, {"t": "1237", "c": 5204.34}, {"t": "1238", "c": 5200.94}, {"t": "1239", "c": 5196.73}, {"t": "1240", "c": 5195.97}, {"t": "1241", "c": 5196.77}, {"t": "1242", "c": 5192.98}, {"t": "1243", "c": 5192.15}, {"t": "1244", "c": 5192.02}, {"t": "1245", "c": 5195.65}, {"t": "1246", "c": 5194.43}, {"t": "1247", "c": 5195.79}, {"t": "1248", "c": 5195.11}, {"t": "1249", "c": 5194.85}, {"t": "1250", "c": 5192.86}, {"t": "1251", "c": 5191.29}, {"t": "1252", "c": 5192.97}, {"t": "1253", "c": 5189.14}, {"t": "1254", "c": 5185.4}, {"t": "1255", "c": 5185.02}, {"t": "1256", "c": 5186.51}, {"t": "1257", "c": 5185.96}, {"t": "1258", "c": 5184.49}, {"t": "1259", "c": 5183.96}, {"t": "1300", "c": 5182.59}, {"t": "1301", "c": 5180.96}, {"t": "1302", "c": 5183.19}, {"t": "1303", "c": 5182.7}, {"t": "1304", "c": 5180.4}, {"t": "1305", "c": 5180.01}, {"t": "1306", "c": 5175.48}, {"t": "1307", "c": 5174.86}, {"t": "1308", "c": 5175.0}, {"t": "1309", "c": 5175.2}, {"t": "1310", "c": 5177.48}, {"t": "1311", "c": 5175.35}, {"t": "1312", "c": 5171.79}, {"t": "1313", "c": 5171.76}, {"t": "1314", "c": 5170.49}, {"t": "1315", "c": 5170.19}, {"t": "1316", "c": 5168.87}, {"t": "1317", "c": 5164.08}, {"t": "1318", "c": 5161.53}, {"t": "1319", "c": 5156.04}, {"t": "1320", "c": 5157.18}, {"t": "1321", "c": 5161.66}, {"t": "1322", "c": 5166.33}, {"t": "1323", "c": 5167.69}, {"t": "1324", "c": 5166.94}, {"t": "1325", "c": 5168.61}, {"t": "1326", "c": 5169.71}, {"t": "1327", "c": 5170.08}, {"t": "1328", "c": 5167.13}, {"t": "1329", "c": 5163.06}, {"t": "1330", "c": 5163.68}, {"t": "1331", "c": 5162.29}, {"t": "1332", "c": 5161.61}, {"t": "1333", "c": 5162.24}, {"t": "1334", "c": 5165.82}, {"t": "1335", "c": 5165.69}, {"t": "1336", "c": 5167.94}, {"t": "1337", "c": 5167.82}, {"t": "1338", "c": 5167.17}, {"t": "1339", "c": 5168.56}, {"t": "1340", "c": 5166.61}, {"t": "1341", "c": 5170.9}, {"t": "1342", "c": 5176.35}, {"t": "1343", "c": 5177.45}, {"t": "1344", "c": 5176.61}, {"t": "1345", "c": 5174.7}, {"t": "1346", "c": 5176.93}, {"t": "1347", "c": 5178.84}, {"t": "1348", "c": 5177.73}, {"t": "1349", "c": 5178.32}, {"t": "1350", "c": 5176.74}, {"t": "1351", "c": 5179.08}, {"t": "1352", "c": 5178.5}, {"t": "1353", "c": 5180.07}, {"t": "1354", "c": 5179.86}, {"t": "1355", "c": 5182.74}, {"t": "1356", "c": 5184.33}, {"t": "1357", "c": 5184.27}, {"t": "1358", "c": 5183.13}, {"t": "1359", "c": 5180.9}, {"t": "1400", "c": 5177.34}, {"t": "1401", "c": 5176.28}, {"t": "1402", "c": 5175.44}, {"t": "1403", "c": 5175.49}, {"t": "1404", "c": 5170.1}, {"t": "1405", "c": 5167.89}, {"t": "1406", "c": 5171.48}, {"t": "1407", "c": 5172.17}, {"t": "1408", "c": 5172.99}, {"t": "1409", "c": 5170.73}, {"t": "1410", "c": 5170.08}, {"t": "1411", "c": 5170.43}, {"t": "1412", "c": 5170.65}, {"t": "1413", "c": 5175.43}, {"t": "1414", "c": 5173.45}, {"t": "1415", "c": 5173.28}, {"t": "1416", "c": 5170.84}, {"t": "1417", "c": 5172.38}, {"t": "1418", "c": 5170.42}, {"t": "1419", "c": 5171.75}, {"t": "1420", "c": 5171.34}, {"t": "1421", "c": 5171.27}, {"t": "1422", "c": 5167.99}, {"t": "1423", "c": 5165.03}, {"t": "1424", "c": 5163.56}, {"t": "1425", "c": 5162.02}, {"t": "1426", "c": 5162.38}, {"t": "1427", "c": 5163.17}, {"t": "1428", "c": 5161.96}, {"t": "1429", "c": 5162.57}, {"t": "1430", "c": 5159.21}, {"t": "1431", "c": 5158.45}, {"t": "1432", "c": 5157.51}, {"t": "1433", "c": 5158.45}, {"t": "1434", "c": 5155.51}, {"t": "1435", "c": 5154.6}, {"t": "1436", "c": 5153.24}, {"t": "1437", "c": 5153.66}, {"t": "1438", "c": 5153.53}, {"t": "1439", "c": 5154.2}, {"t": "1440", "c": 5159.17}, {"t": "1441", "c": 5163.69}, {"t": "1442", "c": 5168.21}, {"t": "1443", "c": 5165.6}, {"t": "1444", "c": 5163.47}, {"t": "1445", "c": 5161.76}, {"t": "1446", "c": 5158.42}, {"t": "1447", "c": 5161.64}, {"t": "1448", "c": 5159.94}, {"t": "1449", "c": 5163.28}, {"t": "1450", "c": 5160.44}, {"t": "1451", "c": 5157.01}, {"t": "1452", "c": 5163.38}, {"t": "1453", "c": 5162.66}, {"t": "1454", "c": 5163.71}, {"t": "1455", "c": 5164.65}, {"t": "1456", "c": 5167.85}, {"t": "1457", "c": 5166.26}, {"t": "1458", "c": 5164.88}, {"t": "1459", "c": 5167.21}, {"t": "1500", "c": 5168.18}, {"t": "1501", "c": 5166.95}, {"t": "1502", "c": 5163.04}, {"t": "1503", "c": 5159.94}, {"t": "1504", "c": 5157.75}, {"t": "1505", "c": 5159.22}, {"t": "1506", "c": 5158.39}, {"t": "1507", "c": 5156.07}, {"t": "1508", "c": 5154.91}, {"t": "1509", "c": 5159.16}, {"t": "1510", "c": 5160.2}, {"t": "1511", "c": 5156.53}, {"t": "1512", "c": 5157.71}, {"t": "1513", "c": 5159.0}, {"t": "1514", "c": 5158.47}, {"t": "1515", "c": 5161.57}, {"t": "1516", "c": 5161.23}, {"t": "1517", "c": 5161.65}, {"t": "1518", "c": 5160.67}, {"t": "1519", "c": 5158.14}, {"t": "1530", "c": 5173.41}]}, "QGG01P": {"date": "20261222", "prev_close": 759.19, "points": [{"t": "0900", "c": 759.78}, {"t": "0901", "c": 757.07}, {"t": "0902", "c": 754.99}, {"t": "0903", "c": 754.67}, {"t": "0904", "c": 754.18}, {"t": "0905", "c": 751.96}, {"t": "0906", "c": 752.35}, {"t": "0907", "c": 751.42}, {"t": "0908", "c": 751.68}, {"t": "0909", "c": 752.48}, {"t": "0910", "c": 753.37}, {"t": "0911", "c": 753.69}, {"t": "0912", "c": 753.41}, {"t": "0913", "c": 752.74}, {"t": "0914", "c": 752.3}, {"t": "0915", "c": 751.86}, {"t": "0916", "c": 751.65}, {"t": "0917", "c": 752.04}, {"t": "0918", "c": 750.82}, {"t": "0919", "c": 750.77}, {"t": "0920", "c": 751.57}, {"t": "0921", "c": 751.46}, {"t": "0922", "c": 751.7}, {"t": "0923", "c": 751.37}, {"t": "0924", "c": 751.32}, {"t": "0925", "c": 750.5}, {"t": "0926", "c": 750.27}, {"t": "0927", "c": 749.8}, {"t": "0928", "c": 749.88}, {"t": "0929", "c": 750.05}, {"t": "0930", "c": 749.11}, {"t": "0931", "c": 748.71}, {"t": "0932", "c": 748.76}, {"t": "0933", "c": 749.15}, {"t": "0934", "c": 749.15}, {"t": "0935", "c": 749.49}, {"t": "0936", "c": 749.95}, {"t": "0937", "c": 749.89}, {"t": "0938", "c": 750.1}, {"t": "0939", "c": 749.37}, {"t": "0940", "c": 749.25}, {"t": "0941", "c": 748.84}, {"t": "0942", "c": 748.58}, {"t": "0943", "c": 748.12}, {"t": "0944", "c": 747.71}, {"t": "0945", "c": 747.33}, {"t": "0946", "c": 746.87}, {"t": "0947", "c": 746.39}, {"t": "0948", "c": 746.41}, {"t": "0949", "c": 747.44}, {"t": "0950", "c": 747.87}, {"t": "0951", "c": 749.41}, {"t": "0952", "c": 749.15}, {"t": "0953", "c": 748.95}, {"t": "0954", "c": 749.15}, {"t": "0955", "c": 749.33}, {"t": "0956", "c": 749.24}, {"t": "0957", "c": 748.7}, {"t": "0958", "c": 748.89}, {"t": "0959", "c": 749.04}, {"t": "1000", "c": 748.27}, {"t": "1001", "c": 747.45}, {"t": "1002", "c": 748.17}, {"t": "1003", "c": 748.21}, {"t": "1004", "c": 748.01}, {"t": "1005", "c": 747.46}, {"t": "1006", "c": 747.54}, {"t": "1007", "c": 747.61}, {"t": "1008", "c": 747.54}, {"t": "1009", "c": 747.5}, {"t": "1010", "c": 747.71}, {"t": "1011", "c": 749.2}, {"t": "1012", "c": 750.11}, {"t": "1013", "c": 749.93}, {"t": "1014", "c": 749.73}, {"t": "1015", "c": 750.55}, {"t": "1016", "c": 751.21}, {"t": "1017", "c": 751.01}, {"t": "1018", "c": 751.18}, {"t": "1019", "c": 751.4}, {"t": "1020", "c": 752.0}, {"t": "1021", "c": 752.15}, {"t": "1022", "c": 752.03}, {"t": "1023", "c": 751.23}, {"t": "1024", "c": 751.13}, {"t": "1025", "c": 751.13}, {"t": "1026", "c": 751.5}, {"t": "1027", "c": 751.62}, {"t": "1028", "c": 751.35}, {"t": "1029", "c": 751.53}, {"t": "1030", "c": 751.47}, {"t": "1031", "c": 751.64}, {"t": "1032", "c": 750.92}, {"t": "1033", "c": 751.07}, {"t": "1034", "c": 750.86}, {"t": "1035", "c": 751.0}, {"t": "1036", "c": 751.27}, {"t": "1037", "c": 751.45}, {"t": "1038", "c": 751.2}, {"t": "1039", "c": 751.39}, {"t": "1040", "c": 751.76}, {"t": "1041", "c": 751.72}, {"t": "1042", "c": 751.25}, {"t": "1043", "c": 751.22}, {"t": "1044", "c": 751.87}, {"t": "1045", "c": 752.03}, {"t": "1046", "c": 752.59}, {"t": "1047", "c": 752.53}, {"t": "1048", "c": 752.23}, {"t": "1049", "c": 752.63}, {"t": "1050", "c": 752.56}, {"t": "1051", "c": 752.7}, {"t": "1052", "c": 752.62}, {"t": "1053", "c": 752.8}, {"t": "1054", "c": 752.67}, {"t": "1055", "c": 752.43}, {"t": "1056", "c": 752.37}, {"t": "1057", "c": 752.44}, {"t": "1058", "c": 751.83}, {"t": "1059", "c": 751.66}, {"t": "1100", "c": 751.31}, {"t": "1101", "c": 751.04}, {"t": "1102", "c": 750.72}, {"t": "1103", "c": 750.55}, {"t": "1104", "c": 750.63}, {"t": "1105", "c": 750.63}, {"t": "1106", "c": 750.63}, {"t": "1107", "c": 750.58}, {"t": "1108", "c": 750.54}, {"t": "1109", "c": 750.56}, {"t": "1110", "c": 750.07}, {"t": "1111", "c": 749.59}, {"t": "1112", "c": 749.41}, {"t": "1113", "c": 749.25}, {"t": "1114", "c": 749.49}, {"t": "1115", "c": 749.24}, {"t": "1116", "c": 749.07}, {"t": "1117", "c": 748.84}, {"t": "1118", "c": 748.39}, {"t": "1119", "c": 748.41}, {"t": "1120", "c": 747.77}, {"t": "1121", "c": 747.53}, {"t": "1122", "c": 747.09}, {"t": "1123", "c": 747.39}, {"t": "1124", "c": 747.74}, {"t": "1125", "c": 747.9}, {"t": "1126", "c": 747.81}, {"t": "1127", "c": 747.72}, {"t": "1128", "c": 747.52}, {"t": "1129", "c": 747.35}, {"t": "1130", "c": 747.09}, {"t": "1131", "c": 746.82}, {"t": "1132", "c": 746.99}, {"t": "1133", "c": 747.14}, {"t": "1134", "c": 747.33}, {"t": "1135", "c": 747.93}, {"t": "1136", "c": 748.05}, {"t": "1137", "c": 748.16}, {"t": "1138", "c": 748.2}, {"t": "1139", "c": 748.54}, {"t": "1140", "c": 748.79}, {"t": "1141", "c": 749.0}, {"t": "1142", "c": 749.07}, {"t": "1143", "c": 749.04}, {"t": "1144", "c": 749.04}, {"t": "1145", "c": 748.97}, {"t": "1146", "c": 748.93}, {"t": "1147", "c": 748.89}, {"t": "1148", "c": 748.77}, {"t": "1149", "c": 748.72}, {"t": "1150", "c": 748.07}, {"t": "1151", "c": 748.13}, {"t": "1152", "c": 748.09}, {"t": "1153", "c": 748.04}, {"t": "1154", "c": 748.07}, {"t": "1155", "c": 747.96}, {"t": "1156", "c": 748.02}, {"t": "1157", "c": 748.02}, {"t": "1158", "c": 748.22}, {"t": "1159", "c": 748.36}, {"t": "1200", "c": 748.21}, {"t": "1201", "c": 747.92}, {"t": "1202", "c": 747.7}, {"t": "1203", "c": 747.46}, {"t": "1204", "c": 746.91}, {"t": "1205", "c": 746.73}, {"t": "1206", "c": 746.72}, {"t": "1207", "c": 746.62}, {"t": "1208", "c": 746.61}, {"t": "1209", "c": 746.72}, {"t": "1210", "c": 746.71}, {"t": "1211", "c": 747.0}, {"t": "1212", "c": 747.27}, {"t": "1213", "c": 747.19}, {"t": "1214", "c": 747.12}, {"t": "1215", "c": 747.01}, {"t": "1216", "c": 746.96}, {"t": "1217", "c": 746.9}, {"t": "1218", "c": 747.03}, {"t": "1219", "c": 747.21}, {"t": "1220", "c": 747.15}, {"t": "1221", "c": 747.09}, {"t": "1222", "c": 747.06}, {"t": "1223", "c": 747.31}, {"t": "1224", "c": 747.27}, {"t": "1225", "c": 747.14}, {"t": "1226", "c": 747.24}, {"t": "1227", "c": 747.31}, {"t": "1228", "c": 747.5}, {"t": "1229", "c": 747.85}, {"t": "1230", "c": 748.41}, {"t": "1231", "c": 748.34}, {"t": "1232", "c": 748.16}, {"t": "1233", "c": 748.01}, {"t": "1234", "c": 748.11}, {"t": "1235", "c": 748.19}, {"t": "1236", "c": 748.07}, {"t": "1237", "c": 747.99}, {"t": "1238", "c": 747.95}, {"t": "1239", "c": 747.86}, {"t": "1240", "c": 747.71}, {"t": "1241", "c": 747.67}, {"t": "1242", "c": 747.6}, {"t": "1243", "c": 747.23}, {"t": "1244", "c": 747.08}, {"t": "1245", "c": 747.06}, {"t": "1246", "c": 747.06}, {"t": "1247", "c": 747.02}, {"t": "1248", "c": 747.07}, {"t": "1249", "c": 746.99}, {"t": "1250", "c": 747.03}, {"t": "1251", "c": 746.93}, {"t": "1252", "c": 746.97}, {"t": "1253", "c": 746.72}, {"t": "1254", "c": 746.5}, {"t": "1255", "c": 746.46}, {"t": "1256", "c": 746.47}, {"t": "1257", "c": 746.53}, {"t": "1258", "c": 746.39}, {"t": "1259", "c": 746.37}, {"t": "1300", "c": 746.22}, {"t": "1301", "c": 746.06}, {"t": "1302", "c": 745.87}, {"t": "1303", "c": 745.82}, {"t": "1304", "c": 745.61}, {"t": "1305", "c": 745.32}, {"t": "1306", "c": 744.76}, {"t": "1307", "c": 744.39}, {"t": "1308", "c": 744.42}, {"t": "1309", "c": 744.65}, {"t": "1310", "c": 744.62}, {"t": "1311", "c": 744.6}, {"t": "1312", "c": 744.35}, {"t": "1313", "c": 744.35}, {"t": "1314", "c": 744.5}, {"t": "1315", "c": 744.51}, {"t": "1316", "c": 744.45}, {"t": "1317", "c": 743.93}, {"t": "1318", "c": 743.35}, {"t": "1319", "c": 742.84}, {"t": "1320", "c": 742.63}, {"t": "1321", "c": 742.76}, {"t": "1322", "c": 743.24}, {"t": "1323", "c": 743.64}, {"t": "1324", "c": 743.59}, {"t": "1325", "c": 743.67}, {"t": "1326", "c": 744.09}, {"t": "1327", "c": 743.91}, {"t": "1328", "c": 743.54}, {"t": "1329", "c": 743.03}, {"t": "1330", "c": 742.77}, {"t": "1331", "c": 742.73}, {"t": "1332", "c": 742.68}, {"t": "1333", "c": 742.73}, {"t": "1334", "c": 743.0}, {"t": "1335", "c": 743.21}, {"t": "1336", "c": 743.29}, {"t": "1337", "c": 743.12}, {"t": "1338", "c": 743.02}, {"t": "1339", "c": 743.19}, {"t": "1340", "c": 743.14}, {"t": "1341", "c": 743.57}, {"t": "1342", "c": 744.12}, {"t": "1343", "c": 744.62}, {"t": "1344", "c": 744.45}, {"t": "1345", "c": 744.61}, {"t": "1346", "c": 744.73}, {"t": "1347", "c": 745.01}, {"t": "1348", "c": 745.24}, {"t": "1349", "c": 745.41}, {"t": "1350", "c": 745.48}, {"t": "1351", "c": 745.68}, {"t": "1352", "c": 745.53}, {"t": "1353", "c": 745.73}, {"t": "1354", "c": 745.72}, {"t": "1355", "c": 745.98}, {"t": "1356", "c": 746.27}, {"t": "1357", "c": 746.37}, {"t": "1358", "c": 746.36}, {"t": "1359", "c": 745.72}, {"t": "1400", "c": 745.11}, {"t": "1401", "c": 744.77}, {"t": "1402", "c": 744.72}, {"t": "1403", "c": 744.74}, {"t": "1404", "c": 744.22}, {"t": "1405", "c": 744.2}, {"t": "1406", "c": 744.25}, {"t": "1407", "c": 743.9}, {"t": "1408", "c": 744.06}, {"t": "1409", "c": 743.88}, {"t": "1410", "c": 743.99}, {"t": "1411", "c": 743.97}, {"t": "1412", "c": 744.1}, {"t": "1413", "c": 743.92}, {"t": "1414", "c": 743.87}, {"t": "1415", "c": 743.78}, {"t": "1416", "c": 743.86}, {"t": "1417", "c": 743.74}, {"t": "1418", "c": 743.95}, {"t": "1419", "c": 743.88}, {"t": "1420", "c": 744.03}, {"t": "1421", "c": 744.03}, {"t": "1422", "c": 743.72}, {"t": "1423", "c": 743.39}, {"t": "1424", "c": 743.38}, {"t": "1425", "c": 743.1}, {"t": "1426", "c": 743.05}, {"t": "1427", "c": 742.9}, {"t": "1428", "c": 742.87}, {"t": "1429", "c": 742.93}, {"t": "1430", "c": 742.31}, {"t": "1431", "c": 742.3}, {"t": "1432", "c": 742.16}, {"t": "1433", "c": 742.14}, {"t": "1434", "c": 741.97}, {"t": "1435", "c": 741.59}, {"t": "1436", "c": 741.61}, {"t": "1437", "c": 741.55}, {"t": "1438", "c": 741.39}, {"t": "1439", "c": 741.49}, {"t": "1440", "c": 742.0}, {"t": "1441", "c": 742.64}, {"t": "1442", "c": 743.11}, {"t": "1443", "c": 742.95}, {"t": "1444", "c": 742.9}, {"t": "1445", "c": 742.49}, {"t": "1446", "c": 742.63}, {"t": "1447", "c": 742.64}, {"t": "1448", "c": 742.47}, {"t": "1449", "c": 742.44}, {"t": "1450", "c": 742.25}, {"t": "1451", "c": 742.28}, {"t": "1452", "c": 742.47}, {"t": "1453", "c": 742.81}, {"t": "1454", "c": 742.99}, {"t": "1455", "c": 743.35}, {"t": "1456", "c": 743.85}, {"t": "1457", "c": 743.77}, {"t": "1458", "c": 743.7}, {"t": "1459", "c": 744.09}, {"t": "1500", "c": 744.5}, {"t": "1501", "c": 744.5}, {"t": "1502", "c": 744.02}, {"t": "1503", "c": 743.57}, {"t": "1504", "c": 743.41}, {"t": "1505", "c": 743.49}, {"t": "1506", "c": 743.34}, {"t": "1507", "c": 743.46}, {"t": "1508", "c": 743.39}, {"t": "1509", "c": 743.65}, {"t": "1510", "c": 744.29}, {"t": "1511", "c": 743.62}, {"t": "1512", "c": 743.72}, {"t": "1513", "c": 743.71}, {"t": "1514", "c": 743.68}, {"t": "1515", "c": 744.21}, {"t": "1516", "c": 744.13}, {"t": "1517", "c": 743.96}, {"t": "1518", "c": 743.78}, {"t": "1519", "c": 743.64}, {"t": "1530", "c": 744.27}]}, "CME@NQ": {"date": "20261222", "prev_close": 28177.5, "points": [{"t": "0900", "c": 28213.0}, {"t": "0901", "c": 28212.75}, {"t": "0902", "c": 28216.5}, {"t": "0903", "c": 28222.5}, {"t": "0904", "c": 28213.75}, {"t": "0905", "c": 28208.75}, {"t": "0906", "c": 28207.75}, {"t": "0907", "c": 28197.75}, {"t": "0908", "c": 28199.25}, {"t": "0909", "c": 28197.25}, {"t": "0910", "c": 28198.0}, {"t": "0911", "c": 28195.0}, {"t": "0912", "c": 28187.75}, {"t": "0913", "c": 28179.75}, {"t": "0914", "c": 28173.5}, {"t": "0915", "c": 28172.75}, {"t": "0916", "c": 28171.75}, {"t": "0917", "c": 28158.25}, {"t": "0918", "c": 28145.5}, {"t": "0919", "c": 28154.0}, {"t": "0920", "c": 28164.75}, {"t": "0921", "c": 28165.0}, {"t": "0922", "c": 28166.75}, {"t": "0923", "c": 28164.25}, {"t": "0924", "c": 28167.25}, {"t": "0925", "c": 28164.0}, {"t": "0926", "c": 28172.25}, {"t": "0927", "c": 28173.25}, {"t": "0928", "c": 28170.25}, {"t": "0929", "c": 28166.0}, {"t": "0930", "c": 28171.25}, {"t": "0931", "c": 28165.25}, {"t": "0932", "c": 28158.0}, {"t": "0933", "c": 28157.25}, {"t": "0934", "c": 28154.75}, {"t": "0935", "c": 28158.25}, {"t": "0936", "c": 28163.0}, {"t": "0937", "c": 28164.5}, {"t": "0938", "c": 28170.0}, {"t": "0939", "c": 28170.75}, {"t": "0940", "c": 28155.25}, {"t": "0941", "c": 28154.25}, {"t": "0942", "c": 28153.5}, {"t": "0943", "c": 28146.75}, {"t": "0944", "c": 28140.75}, {"t": "0945", "c": 28136.0}, {"t": "0946", "c": 28130.75}, {"t": "0947", "c": 28134.0}, {"t": "0948", "c": 28144.75}, {"t": "0949", "c": 28148.5}, {"t": "0950", "c": 28145.5}, {"t": "0951", "c": 28149.5}, {"t": "0952", "c": 28144.25}, {"t": "0953", "c": 28141.25}, {"t": "0954", "c": 28137.5}, {"t": "0955", "c": 28139.5}, {"t": "0956", "c": 28138.5}, {"t": "0957", "c": 28137.25}, {"t": "0958", "c": 28144.75}, {"t": "0959", "c": 28152.0}, {"t": "1000", "c": 28119.25}, {"t": "1001", "c": 28142.0}, {"t": "1002", "c": 28140.5}, {"t": "1003", "c": 28125.75}, {"t": "1004", "c": 28112.25}, {"t": "1005", "c": 28111.75}, {"t": "1006", "c": 28098.75}, {"t": "1007", "c": 28105.5}, {"t": "1008", "c": 28097.25}, {"t": "1009", "c": 28097.25}, {"t": "1010", "c": 28109.25}, {"t": "1011", "c": 28114.25}, {"t": "1012", "c": 28122.0}, {"t": "1013", "c": 28097.0}, {"t": "1014", "c": 28100.25}, {"t": "1015", "c": 28122.5}, {"t": "1016", "c": 28125.75}, {"t": "1017", "c": 28123.25}, {"t": "1018", "c": 28134.0}, {"t": "1019", "c": 28137.5}, {"t": "1020", "c": 28140.0}, {"t": "1021", "c": 28157.0}, {"t": "1022", "c": 28153.5}, {"t": "1023", "c": 28150.0}, {"t": "1024", "c": 28151.5}, {"t": "1025", "c": 28162.25}, {"t": "1026", "c": 28167.25}, {"t": "1027", "c": 28164.25}, {"t": "1028", "c": 28165.75}, {"t": "1029", "c": 28178.0}, {"t": "1030", "c": 28181.25}, {"t": "1031", "c": 28177.25}, {"t": "1032", "c": 28175.0}, {"t": "1033", "c": 28179.0}, {"t": "1034", "c": 28182.5}, {"t": "1035", "c": 28198.5}, {"t": "1036", "c": 28186.5}, {"t": "1037", "c": 28192.0}, {"t": "1038", "c": 28194.75}, {"t": "1039", "c": 28188.75}, {"t": "1040", "c": 28178.0}, {"t": "1041", "c": 28170.75}, {"t": "1042", "c": 28175.5}, {"t": "1043", "c": 28174.25}, {"t": "1044", "c": 28182.5}, {"t": "1045", "c": 28193.0}, {"t": "1046", "c": 28193.75}, {"t": "1047", "c": 28196.75}, {"t": "1048", "c": 28197.5}, {"t": "1049", "c": 28210.0}, {"t": "1050", "c": 28209.25}, {"t": "1051", "c": 28201.0}, {"t": "1052", "c": 28207.25}, {"t": "1053", "c": 28210.25}, {"t": "1054", "c": 28207.5}, {"t": "1055", "c": 28205.25}, {"t": "1056", "c": 28199.75}, {"t": "1057", "c": 28185.75}, {"t": "1058", "c": 28191.5}, {"t": "1059", "c": 28197.75}, {"t": "1100", "c": 28202.25}, {"t": "1101", "c": 28190.0}, {"t": "1102", "c": 28188.5}, {"t": "1103", "c": 28200.0}, {"t": "1104", "c": 28202.5}, {"t": "1105", "c": 28203.5}, {"t": "1106", "c": 28205.75}, {"t": "1107", "c": 28203.75}, {"t": "1108", "c": 28200.0}, {"t": "1109", "c": 28189.0}, {"t": "1110", "c": 28179.75}, {"t": "1111", "c": 28187.75}, {"t": "1112", "c": 28189.25}, {"t": "1113", "c": 28190.0}, {"t": "1114", "c": 28185.25}, {"t": "1115", "c": 28179.75}, {"t": "1116", "c": 28173.25}, {"t": "1117", "c": 28169.75}, {"t": "1118", "c": 28170.75}, {"t": "1119", "c": 28159.75}, {"t": "1120", "c": 28152.75}, {"t": "1121", "c": 28142.25}, {"t": "1122", "c": 28144.5}, {"t": "1123", "c": 28150.75}, {"t": "1124", "c": 28148.5}, {"t": "1125", "c": 28146.0}, {"t": "1126", "c": 28154.5}, {"t": "1127", "c": 28148.75}, {"t": "1128", "c": 28141.25}, {"t": "1129", "c": 28141.75}, {"t": "1130", "c": 28135.0}, {"t": "1131", "c": 28133.5}, {"t": "1132", "c": 28140.75}, {"t": "1133", "c": 28145.5}, {"t": "1134", "c": 28157.75}, {"t": "1135", "c": 28171.5}, {"t": "1136", "c": 28156.25}, {"t": "1137", "c": 28168.0}, {"t": "1138", "c": 28166.75}, {"t": "1139", "c": 28170.75}, {"t": "1140", "c": 28170.5}, {"t": "1141", "c": 28169.0}, {"t": "1142", "c": 28156.0}, {"t": "1143", "c": 28172.0}, {"t": "1144", "c": 28163.75}, {"t": "1145", "c": 28172.5}, {"t": "1146", "c": 28183.75}, {"t": "1147", "c": 28174.5}, {"t": "1148", "c": 28169.0}, {"t": "1149", "c": 28169.25}, {"t": "1150", "c": 28172.75}, {"t": "1151", "c": 28173.25}, {"t": "1152", "c": 28162.0}, {"t": "1153", "c": 28174.0}, {"t": "1154", "c": 28167.5}, {"t": "1155", "c": 28178.0}, {"t": "1156", "c": 28173.25}, {"t": "1157", "c": 28175.25}, {"t": "1158", "c": 28177.75}, {"t": "1159", "c": 28162.25}, {"t": "1200", "c": 28165.5}, {"t": "1201", "c": 28166.0}, {"t": "1202", "c": 28166.5}, {"t": "1203", "c": 28160.5}, {"t": "1204", "c": 28158.0}, {"t": "1205", "c": 28166.25}, {"t": "1206", "c": 28160.0}, {"t": "1207", "c": 28155.25}, {"t": "1208", "c": 28154.75}, {"t": "1209", "c": 28156.75}, {"t": "1210", "c": 28160.0}, {"t": "1211", "c": 28164.0}, {"t": "1212", "c": 28163.0}, {"t": "1213", "c": 28166.0}, {"t": "1214", "c": 28153.0}, {"t": "1215", "c": 28161.0}, {"t": "1216", "c": 28151.75}, {"t": "1217", "c": 28153.75}, {"t": "1218", "c": 28140.25}, {"t": "1219", "c": 28139.0}, {"t": "1220", "c": 28139.75}, {"t": "1221", "c": 28137.75}, {"t": "1222", "c": 28148.25}, {"t": "1223", "c": 28141.0}, {"t": "1224", "c": 28139.25}, {"t": "1225", "c": 28144.75}, {"t": "1226", "c": 28147.25}, {"t": "1227", "c": 28144.5}, {"t": "1228", "c": 28144.5}, {"t": "1229", "c": 28143.75}, {"t": "1230", "c": 28157.0}, {"t": "1231", "c": 28155.25}, {"t": "1232", "c": 28127.0}, {"t": "1233", "c": 28128.75}, {"t": "1234", "c": 28126.5}, {"t": "1235", "c": 28129.25}, {"t": "1236", "c": 28129.0}, {"t": "1237", "c": 28135.0}, {"t": "1238", "c": 28131.5}, {"t": "1239", "c": 28127.25}, {"t": "1240", "c": 28131.5}, {"t": "1241", "c": 28127.0}, {"t": "1242", "c": 28118.5}, {"t": "1243", "c": 28117.75}, {"t": "1244", "c": 28112.75}, {"t": "1245", "c": 28123.0}, {"t": "1246", "c": 28128.0}, {"t": "1247", "c": 28128.75}, {"t": "1248", "c": 28124.75}, {"t": "1249", "c": 28118.0}, {"t": "1250", "c": 28118.5}, {"t": "1251", "c": 28117.75}, {"t": "1252", "c": 28119.0}, {"t": "1253", "c": 28111.0}, {"t": "1254", "c": 28106.0}, {"t": "1255", "c": 28105.75}, {"t": "1256", "c": 28107.0}, {"t": "1257", "c": 28106.0}, {"t": "1258", "c": 28104.75}, {"t": "1259", "c": 28101.75}, {"t": "1300", "c": 28092.75}, {"t": "1301", "c": 28095.25}, {"t": "1302", "c": 28084.5}, {"t": "1303", "c": 28082.5}, {"t": "1304", "c": 28079.5}, {"t": "1305", "c": 28073.25}, {"t": "1306", "c": 28068.0}, {"t": "1307", "c": 28058.0}, {"t": "1308", "c": 28064.5}, {"t": "1309", "c": 28075.25}, {"t": "1310", "c": 28066.0}, {"t": "1311", "c": 28058.75}, {"t": "1312", "c": 28062.75}, {"t": "1313", "c": 28056.25}, {"t": "1314", "c": 28057.5}, {"t": "1315", "c": 28058.25}, {"t": "1316", "c": 28047.5}, {"t": "1317", "c": 28049.5}, {"t": "1318", "c": 28034.25}, {"t": "1319", "c": 28036.0}, {"t": "1320", "c": 28040.0}, {"t": "1321", "c": 28046.75}, {"t": "1322", "c": 28053.25}, {"t": "1323", "c": 28049.5}, {"t": "1324", "c": 28055.25}, {"t": "1325", "c": 28066.5}, {"t": "1326", "c": 28068.5}, {"t": "1327", "c": 28056.0}, {"t": "1328", "c": 28060.75}, {"t": "1329", "c": 28047.5}, {"t": "1330", "c": 28058.75}, {"t": "1331", "c": 28060.5}, {"t": "1332", "c": 28057.0}, {"t": "1333", "c": 28053.75}, {"t": "1334", "c": 28062.25}, {"t": "1335", "c": 28061.5}, {"t": "1336", "c": 28057.75}, {"t": "1337", "c": 28052.5}, {"t": "1338", "c": 28050.0}, {"t": "1339", "c": 28050.0}, {"t": "1340", "c": 28042.0}, {"t": "1341", "c": 28048.5}, {"t": "1342", "c": 28053.5}, {"t": "1343", "c": 28051.0}, {"t": "1344", "c": 28049.75}, {"t": "1345", "c": 28054.0}, {"t": "1346", "c": 28053.5}, {"t": "1347", "c": 28061.25}, {"t": "1348", "c": 28063.25}, {"t": "1349", "c": 28063.25}, {"t": "1350", "c": 28070.0}, {"t": "1351", "c": 28081.5}, {"t": "1352", "c": 28070.0}, {"t": "1353", "c": 28074.75}, {"t": "1354", "c": 28075.5}, {"t": "1355", "c": 28079.75}, {"t": "1356", "c": 28078.5}, {"t": "1357", "c": 28080.0}, {"t": "1358", "c": 28078.5}, {"t": "1409", "c": 28067.75}, {"t": "1410", "c": 28067.25}, {"t": "1411", "c": 28069.0}, {"t": "1412", "c": 28075.0}, {"t": "1413", "c": 28078.75}, {"t": "1414", "c": 28077.75}, {"t": "1415", "c": 28081.75}, {"t": "1416", "c": 28071.75}, {"t": "1417", "c": 28070.0}, {"t": "1418", "c": 28072.0}, {"t": "1419", "c": 28075.0}, {"t": "1420", "c": 28069.0}, {"t": "1421", "c": 28064.0}, {"t": "1422", "c": 28047.5}, {"t": "1423", "c": 28041.25}, {"t": "1424", "c": 28039.5}, {"t": "1425", "c": 28041.75}, {"t": "1426", "c": 28041.0}, {"t": "1427", "c": 28045.0}, {"t": "1428", "c": 28044.25}, {"t": "1429", "c": 28045.25}, {"t": "1430", "c": 28039.5}, {"t": "1431", "c": 28039.5}, {"t": "1432", "c": 28037.0}, {"t": "1433", "c": 28031.25}, {"t": "1434", "c": 28027.25}, {"t": "1435", "c": 28026.25}, {"t": "1436", "c": 28023.25}, {"t": "1437", "c": 28023.0}, {"t": "1438", "c": 28030.0}, {"t": "1439", "c": 28031.25}, {"t": "1440", "c": 28038.75}, {"t": "1441", "c": 28036.75}, {"t": "1442", "c": 28039.75}, {"t": "1443", "c": 28041.0}, {"t": "1444", "c": 28023.25}, {"t": "1445", "c": 28013.0}, {"t": "1446", "c": 28013.5}, {"t": "1447", "c": 28027.25}, {"t": "1448", "c": 28014.75}, {"t": "1449", "c": 28012.25}, {"t": "1450", "c": 28004.75}, {"t": "1451", "c": 27999.75}, {"t": "1452", "c": 28013.0}, {"t": "1453", "c": 28009.75}, {"t": "1454", "c": 28011.5}, {"t": "1455", "c": 28019.5}, {"t": "1456", "c": 28028.25}, {"t": "1457", "c": 28025.0}, {"t": "1458", "c": 28022.75}, {"t": "1459", "c": 28034.75}, {"t": "1500", "c": 28042.0}, {"t": "1501", "c": 28037.5}, {"t": "1502", "c": 28033.25}, {"t": "1503", "c": 28022.0}, {"t": "1504", "c": 28029.0}, {"t": "1505", "c": 28016.0}, {"t": "1506", "c": 28015.75}, {"t": "1507", "c": 28012.0}, {"t": "1508", "c": 28011.75}, {"t": "1509", "c": 28020.75}, {"t": "1510", "c": 28017.75}, {"t": "1511", "c": 28014.75}, {"t": "1512", "c": 28016.75}, {"t": "1513", "c": 28015.5}, {"t": "1514", "c": 28006.75}, {"t": "1515", "c": 28013.5}, {"t": "1516", "c": 28011.75}, {"t": "1517", "c": 28011.75}, {"t": "1518", "c": 28007.75}, {"t": "1519", "c": 28011.5}, {"t": "1520", "c": 28010.25}, {"t": "1521", "c": 28007.5}, {"t": "1522", "c": 28014.25}, {"t": "1523", "c": 28028.25}, {"t": "1524", "c": 28031.75}, {"t": "1525", "c": 28029.0}, {"t": "1526", "c": 28026.25}, {"t": "1527", "c": 28031.5}, {"t": "1528", "c": 28034.5}, {"t": "1529", "c": 28028.75}, {"t": "1530", "c": 28020.75}]}}, "/api/themes": {"source": "naver", "themes": [{"name": "요소수", "change_pct": 6.83, "total": 5, "rise": 4, "fall": 1, "steady": 0, "leaders": [{"name": "유니온머티리얼", "code": "047400", "change_pct": 17.75}, {"name": "유니온", "code": "000910", "change_pct": 12.7}, {"name": "롯데정밀화학", "code": "004000", "change_pct": 2.34}], "url": "https://stock.naver.com/market/stock/kr/theme/504", "reason": []}, {"name": "유심(USIM)", "change_pct": 4.99, "total": 5, "rise": 2, "fall": 2, "steady": 1, "leaders": [{"name": "퀀텀레일", "code": "070300", "change_pct": 29.85}, {"name": "옴니시스템", "code": "057540", "change_pct": 1.93}, {"name": "성우전자", "code": "081580", "change_pct": 0.0}], "url": "https://stock.naver.com/market/stock/kr/theme/580", "reason": []}, {"name": "지역화폐", "change_pct": 4.31, "total": 5, "rise": 4, "fall": 1, "steady": 0, "leaders": [{"name": "웹케시", "code": "053580", "change_pct": 7.35}, {"name": "쿠콘", "code": "294570", "change_pct": 6.93}, {"name": "코나아이", "code": "052400", "change_pct": 6.76}], "url": "https://stock.naver.com/market/stock/kr/theme/575", "reason": [{"t": "지역화폐 확대 기대감에 관련주 들썩… 웹케시 상승률 두각", "u": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=516627"}]}, {"name": "모더나(MODERNA)", "change_pct": 4.08, "total": 6, "rise": 5, "fall": 1, "steady": 0, "leaders": [{"name": "소마젠", "code": "950200", "change_pct": 17.42}, {"name": "삼성바이오로직스", "code": "207940", "change_pct": 2.93}, {"name": "에스티팜", "code": "237690", "change_pct": 2.44}], "url": "https://stock.naver.com/market/stock/kr/theme/467", "reason": []}, {"name": "서울고속버스터미널 재개발 수혜", "change_pct": 3.44, "total": 5, "rise": 4, "fall": 1, "steady": 0, "leaders": [{"name": "동원산업", "code": "006040", "change_pct": 7.81}, {"name": "신세계", "code": "004170", "change_pct": 6.54}, {"name": "천일고속", "code": "000650", "change_pct": 2.93}], "url": "https://stock.naver.com/market/stock/kr/theme/591", "reason": []}], "issues": [{"name": "정부 주주환원 확대 의지", "headline": "정부 주주환원 확대 의지…하락장에도 저PBR 지주사 강세 [마켓시그널...", "url": "https://n.news.naver.com/mnews/article/011/0004695481", "change_pct": 8.74, "stocks": [{"name": "BGF", "code": "027410", "change_pct": 9.72}, {"name": "농심홀딩스", "code": "072710", "change_pct": 9.53}, {"name": "F&F홀딩스", "code": "007700", "change_pct": 9.49}, {"name": "세아제강지주", "code": "003030", "change_pct": 9.0}, {"name": "HL홀딩스", "code": "060980", "change_pct": 7.54}, {"name": "롯데지주", "code": "004990", "change_pct": 7.17}]}, {"name": "美 위성통신 시장 확대에 우주항공주 강세", "headline": "美 위성통신 시장 확대에 우주항공주 강세…루미르 25%↑[핫종목]", "url": "https://n.news.naver.com/mnews/article/421/0009358990", "change_pct": 19.15, "stocks": [{"name": "AP위성", "code": "211270", "change_pct": 29.97}, {"name": "루미르", "code": "474170", "change_pct": 17.88}, {"name": "컨텍", "code": "451760", "change_pct": 9.61}]}, {"name": "미국 대중 반도체 규제 강화에 반도체주 급락", "headline": "미국 대중 반도체 규제 강화에 반도체주 급락…방산·원전주 강세 [이...", "url": "https://n.news.naver.com/mnews/article/374/0000550714", "change_pct": 7.53, "stocks": [{"name": "비에이치아이", "code": "083650", "change_pct": 7.77}, {"name": "티플랙스", "code": "081150", "change_pct": 7.28}]}]}, "/api/futures?minutes=1": {"futures": {"code": "A0173000", "name": "KOSPI200 선물 202703", "price": 785.45, "change": -22.55, "change_pct": -2.79, "volume": 104836, "open_interest": 152130}, "bars": [{"t": "0845", "o": 800.75, "h": 803.0, "l": 800.55, "c": 802.45, "v": 472, "oi": 154604}, {"t": "0846", "o": 802.55, "h": 803.5, "l": 802.35, "c": 802.9, "v": 193, "oi": 154597}, {"t": "0847", "o": 803.05, "h": 803.05, "l": 801.95, "c": 802.0, "v": 146, "oi": 154560}, {"t": "0848", "o": 801.9, "h": 802.35, "l": 801.75, "c": 801.75, "v": 74, "oi": 154581}, {"t": "0849", "o": 801.5, "h": 802.7, "l": 801.45, "c": 802.7, "v": 79, "oi": 154562}, {"t": "0850", "o": 802.45, "h": 803.45, "l": 802.45, "c": 803.15, "v": 166, "oi": 154523}, {"t": "0851", "o": 802.95, "h": 803.0, "l": 802.05, "c": 802.05, "v": 68, "oi": 154510}, {"t": "0852", "o": 802.05, "h": 802.8, "l": 801.5, "c": 802.8, "v": 115, "oi": 154520}, {"t": "0853", "o": 802.8, "h": 803.2, "l": 802.8, "c": 803.0, "v": 87, "oi": 154505}, {"t": "0854", "o": 803.05, "h": 803.95, "l": 803.05, "c": 803.95, "v": 114, "oi": 154539}, {"t": "0855", "o": 803.85, "h": 804.4, "l": 803.75, "c": 804.35, "v": 89, "oi": 154552}, {"t": "0856", "o": 804.4, "h": 804.7, "l": 803.85, "c": 803.85, "v": 103, "oi": 154560}, {"t": "0857", "o": 803.95, "h": 804.4, "l": 803.85, "c": 804.1, "v": 46, "oi": 154527}, {"t": "0858", "o": 804.2, "h": 804.2, "l": 802.65, "c": 802.85, "v": 83, "oi": 154510}, {"t": "0859", "o": 802.9, "h": 802.9, "l": 802.1, "c": 802.45, "v": 185, "oi": 154504}, {"t": "0900", "o": 802.4, "h": 803.85, "l": 800.8, "c": 803.7, "v": 1162, "oi": 154430}, {"t": "0901", "o": 803.75, "h": 807.4, "l": 803.7, "c": 806.95, "v": 1204, "oi": 154477}, {"t": "0902", "o": 806.95, "h": 807.25, "l": 805.75, "c": 807.0, "v": 455, "oi": 154502}, {"t": "0903", "o": 806.95, "h": 807.65, "l": 805.2, "c": 807.6, "v": 522, "oi": 154499}, {"t": "0904", "o": 807.45, "h": 807.45, "l": 805.8, "c": 806.2, "v": 339, "oi": 154531}, {"t": "0905", "o": 806.1, "h": 806.25, "l": 803.05, "c": 803.25, "v": 575, "oi": 154634}, {"t": "0906", "o": 803.05, "h": 804.7, "l": 802.75, "c": 803.4, "v": 510, "oi": 154628}, {"t": "0907", "o": 803.35, "h": 803.35, "l": 801.75, "c": 802.4, "v": 436, "oi": 154669}, {"t": "0908", "o": 802.2, "h": 802.75, "l": 801.0, "c": 801.65, "v": 337, "oi": 154656}, {"t": "0909", "o": 801.65, "h": 802.05, "l": 800.95, "c": 801.05, "v": 321, "oi": 154631}, {"t": "0910", "o": 801.1, "h": 801.55, "l": 799.0, "c": 799.0, "v": 700, "oi": 154558}, {"t": "0911", "o": 799.05, "h": 800.55, "l": 798.85, "c": 800.3, "v": 407, "oi": 154570}, {"t": "0912", "o": 800.35, "h": 800.7, "l": 798.8, "c": 798.85, "v": 390, "oi": 154583}, {"t": "0913", "o": 798.85, "h": 799.15, "l": 798.45, "c": 799.0, "v": 415, "oi": 154540}, {"t": "0914", "o": 799.1, "h": 799.65, "l": 798.3, "c": 798.4, "v": 342, "oi": 154533}, {"t": "0915", "o": 798.4, "h": 798.95, "l": 797.7, "c": 798.3, "v": 368, "oi": 154536}, {"t": "0916", "o": 798.25, "h": 798.7, "l": 797.45, "c": 797.85, "v": 408, "oi": 154540}, {"t": "0917", "o": 797.75, "h": 798.3, "l": 796.1, "c": 796.35, "v": 484, "oi": 154489}, {"t": "0918", "o": 796.35, "h": 796.35, "l": 794.95, "c": 795.4, "v": 647, "oi": 154421}, {"t": "0919", "o": 795.4, "h": 796.4, "l": 795.05, "c": 796.4, "v": 419, "oi": 154359}, {"t": "0920", "o": 796.45, "h": 797.75, "l": 795.8, "c": 797.65, "v": 833, "oi": 154238}, {"t": "0921", "o": 797.75, "h": 798.25, "l": 797.3, "c": 798.2, "v": 437, "oi": 154224}, {"t": "0922", "o": 798.25, "h": 798.65, "l": 797.0, "c": 798.05, "v": 343, "oi": 154281}, {"t": "0923", "o": 798.0, "h": 798.9, "l": 797.75, "c": 798.0, "v": 314, "oi": 154294}, {"t": "0924", "o": 798.1, "h": 798.4, "l": 797.65, "c": 797.9, "v": 225, "oi": 154302}, {"t": "0925", "o": 798.0, "h": 798.2, "l": 796.5, "c": 797.15, "v": 345, "oi": 154264}, {"t": "0926", "o": 797.1, "h": 798.35, "l": 796.9, "c": 797.65, "v": 300, "oi": 154307}, {"t": "0927", "o": 797.6, "h": 797.7, "l": 796.65, "c": 797.2, "v": 280, "oi": 154329}, {"t": "0928", "o": 797.3, "h": 797.3, "l": 796.0, "c": 796.35, "v": 452, "oi": 154400}, {"t": "0929", "o": 796.35, "h": 796.8, "l": 795.55, "c": 795.75, "v": 303, "oi": 154411}, {"t": "0930", "o": 795.8, "h": 797.25, "l": 795.2, "c": 797.25, "v": 487, "oi": 154449}, {"t": "0931", "o": 797.2, "h": 797.55, "l": 795.4, "c": 795.45, "v": 470, "oi": 154450}, {"t": "0932", "o": 795.4, "h": 795.95, "l": 795.25, "c": 795.5, "v": 267, "oi": 154499}, {"t": "0933", "o": 795.45, "h": 796.6, "l": 795.35, "c": 796.15, "v": 291, "oi": 154485}, {"t": "0934", "o": 796.15, "h": 796.45, "l": 795.85, "c": 796.1, "v": 167, "oi": 154517}, {"t": "0935", "o": 796.2, "h": 797.6, "l": 796.05, "c": 797.4, "v": 293, "oi": 154526}, {"t": "0936", "o": 797.5, "h": 798.7, "l": 797.3, "c": 798.4, "v": 267, "oi": 154516}, {"t": "0937", "o": 798.35, "h": 798.4, "l": 797.6, "c": 797.9, "v": 170, "oi": 154525}, {"t": "0938", "o": 797.85, "h": 797.95, "l": 796.95, "c": 797.55, "v": 161, "oi": 154531}, {"t": "0939", "o": 797.5, "h": 798.5, "l": 796.9, "c": 798.5, "v": 247, "oi": 154538}, {"t": "0940", "o": 798.5, "h": 798.5, "l": 796.65, "c": 796.85, "v": 202, "oi": 154525}, {"t": "0941", "o": 796.75, "h": 797.1, "l": 796.0, "c": 796.2, "v": 219, "oi": 154532}, {"t": "0942", "o": 796.25, "h": 796.65, "l": 795.65, "c": 796.5, "v": 263, "oi": 154570}, {"t": "0943", "o": 796.55, "h": 796.65, "l": 795.45, "c": 795.7, "v": 221, "oi": 154575}, {"t": "0944", "o": 795.75, "h": 796.1, "l": 795.25, "c": 795.3, "v": 271, "oi": 154538}, {"t": "0945", "o": 795.25, "h": 795.8, "l": 794.05, "c": 794.7, "v": 610, "oi": 154554}, {"t": "0946", "o": 794.75, "h": 795.05, "l": 793.65, "c": 793.65, "v": 311, "oi": 154573}, {"t": "0947", "o": 793.8, "h": 793.9, "l": 792.9, "c": 792.95, "v": 429, "oi": 154563}, {"t": "0948", "o": 793.0, "h": 794.15, "l": 792.65, "c": 794.15, "v": 371, "oi": 154572}, {"t": "0949", "o": 794.2, "h": 794.85, "l": 793.85, "c": 794.85, "v": 276, "oi": 154578}, {"t": "0950", "o": 794.9, "h": 795.1, "l": 794.4, "c": 794.9, "v": 229, "oi": 154576}, {"t": "0951", "o": 794.95, "h": 795.5, "l": 794.15, "c": 795.45, "v": 234, "oi": 154580}, {"t": "0952", "o": 795.5, "h": 795.65, "l": 793.8, "c": 794.0, "v": 209, "oi": 154574}, {"t": "0953", "o": 794.0, "h": 794.0, "l": 793.1, "c": 793.15, "v": 269, "oi": 154612}, {"t": "0954", "o": 793.1, "h": 793.85, "l": 792.2, "c": 792.2, "v": 423, "oi": 154656}, {"t": "0955", "o": 792.2, "h": 792.85, "l": 791.95, "c": 792.85, "v": 351, "oi": 154673}, {"t": "0956", "o": 792.7, "h": 793.25, "l": 792.45, "c": 793.15, "v": 200, "oi": 154672}, {"t": "0957", "o": 793.25, "h": 793.25, "l": 792.1, "c": 792.4, "v": 157, "oi": 154688}, {"t": "0958", "o": 792.3, "h": 792.95, "l": 792.15, "c": 792.95, "v": 171, "oi": 154675}, {"t": "0959", "o": 793.0, "h": 793.1, "l": 792.5, "c": 792.9, "v": 124, "oi": 154687}, {"t": "1000", "o": 792.95, "h": 793.4, "l": 789.55, "c": 789.55, "v": 947, "oi": 154625}, {"t": "1001", "o": 789.55, "h": 790.7, "l": 789.35, "c": 790.5, "v": 543, "oi": 154604}, {"t": "1002", "o": 790.4, "h": 790.9, "l": 790.25, "c": 790.7, "v": 292, "oi": 154604}, {"t": "1003", "o": 790.65, "h": 790.7, "l": 789.85, "c": 790.6, "v": 192, "oi": 154610}, {"t": "1004", "o": 790.65, "h": 790.65, "l": 789.45, "c": 789.75, "v": 197, "oi": 154597}, {"t": "1005", "o": 789.7, "h": 790.25, "l": 788.95, "c": 789.75, "v": 450, "oi": 154519}, {"t": "1006", "o": 789.85, "h": 790.4, "l": 788.95, "c": 789.1, "v": 324, "oi": 154526}, {"t": "1007", "o": 789.15, "h": 789.55, "l": 788.75, "c": 789.15, "v": 214, "oi": 154511}, {"t": "1008", "o": 789.2, "h": 789.7, "l": 788.5, "c": 788.55, "v": 310, "oi": 154517}, {"t": "1009", "o": 788.55, "h": 789.1, "l": 788.3, "c": 788.4, "v": 256, "oi": 154546}, {"t": "1010", "o": 788.35, "h": 789.3, "l": 787.95, "c": 789.05, "v": 282, "oi": 154539}, {"t": "1011", "o": 789.2, "h": 790.35, "l": 788.6, "c": 790.0, "v": 476, "oi": 154655}, {"t": "1012", "o": 790.05, "h": 790.65, "l": 789.55, "c": 790.1, "v": 289, "oi": 154683}, {"t": "1013", "o": 790.15, "h": 790.15, "l": 789.25, "c": 789.75, "v": 169, "oi": 154685}, {"t": "1014", "o": 789.75, "h": 790.35, "l": 789.1, "c": 789.4, "v": 251, "oi": 154672}, {"t": "1015", "o": 789.55, "h": 791.05, "l": 789.25, "c": 790.85, "v": 217, "oi": 154673}, {"t": "1016", "o": 790.85, "h": 791.85, "l": 790.75, "c": 791.55, "v": 347, "oi": 154678}, {"t": "1017", "o": 791.5, "h": 791.6, "l": 790.85, "c": 791.15, "v": 205, "oi": 154669}, {"t": "1018", "o": 791.2, "h": 791.95, "l": 791.0, "c": 791.65, "v": 226, "oi": 154665}, {"t": "1019", "o": 791.7, "h": 792.45, "l": 791.6, "c": 791.9, "v": 281, "oi": 154682}, {"t": "1020", "o": 792.05, "h": 793.2, "l": 792.05, "c": 792.85, "v": 245, "oi": 154740}, {"t": "1021", "o": 792.95, "h": 794.1, "l": 792.8, "c": 794.1, "v": 417, "oi": 154718}, {"t": "1022", "o": 794.05, "h": 794.15, "l": 793.2, "c": 793.4, "v": 231, "oi": 154753}, {"t": "1023", "o": 793.35, "h": 793.9, "l": 792.55, "c": 792.7, "v": 166, "oi": 154726}, {"t": "1024", "o": 792.95, "h": 792.95, "l": 791.9, "c": 791.9, "v": 162, "oi": 154702}, {"t": "1025", "o": 791.85, "h": 794.1, "l": 791.7, "c": 793.85, "v": 266, "oi": 154683}, {"t": "1026", "o": 793.9, "h": 794.4, "l": 793.9, "c": 794.2, "v": 288, "oi": 154682}, {"t": "1027", "o": 794.3, "h": 794.5, "l": 793.25, "c": 793.6, "v": 219, "oi": 154696}, {"t": "1028", "o": 793.65, "h": 793.8, "l": 793.15, "c": 793.8, "v": 127, "oi": 154700}, {"t": "1029", "o": 793.7, "h": 794.6, "l": 793.45, "c": 794.35, "v": 156, "oi": 154677}, {"t": "1030", "o": 794.25, "h": 794.5, "l": 793.9, "c": 794.4, "v": 174, "oi": 154689}, {"t": "1031", "o": 794.3, "h": 794.55, "l": 793.65, "c": 794.4, "v": 208, "oi": 154688}, {"t": "1032", "o": 794.35, "h": 794.35, "l": 792.75, "c": 793.1, "v": 209, "oi": 154683}, {"t": "1033", "o": 793.05, "h": 793.5, "l": 792.75, "c": 793.15, "v": 152, "oi": 154664}, {"t": "1034", "o": 793.1, "h": 794.0, "l": 792.75, "c": 793.5, "v": 136, "oi": 154640}, {"t": "1035", "o": 793.5, "h": 794.95, "l": 793.3, "c": 794.85, "v": 174, "oi": 154639}, {"t": "1036", "o": 794.95, "h": 795.15, "l": 793.9, "c": 794.0, "v": 202, "oi": 154662}, {"t": "1037", "o": 794.05, "h": 794.3, "l": 793.75, "c": 794.05, "v": 127, "oi": 154683}, {"t": "1038", "o": 794.1, "h": 794.6, "l": 793.5, "c": 794.6, "v": 169, "oi": 154693}, {"t": "1039", "o": 794.65, "h": 795.05, "l": 794.4, "c": 794.65, "v": 160, "oi": 154705}, {"t": "1040", "o": 794.65, "h": 794.85, "l": 793.85, "c": 794.15, "v": 199, "oi": 154756}, {"t": "1041", "o": 794.15, "h": 794.2, "l": 792.55, "c": 792.65, "v": 246, "oi": 154755}, {"t": "1042", "o": 792.65, "h": 793.85, "l": 792.3, "c": 793.85, "v": 294, "oi": 154810}, {"t": "1043", "o": 793.7, "h": 794.05, "l": 793.25, "c": 793.8, "v": 136, "oi": 154825}, {"t": "1044", "o": 793.8, "h": 794.75, "l": 793.6, "c": 794.15, "v": 264, "oi": 154837}, {"t": "1045", "o": 794.05, "h": 795.05, "l": 793.7, "c": 794.9, "v": 193, "oi": 154832}, {"t": "1046", "o": 794.95, "h": 795.25, "l": 794.2, "c": 794.35, "v": 192, "oi": 154831}, {"t": "1047", "o": 794.3, "h": 794.6, "l": 793.6, "c": 793.65, "v": 117, "oi": 154822}, {"t": "1048", "o": 793.65, "h": 793.95, "l": 793.25, "c": 793.95, "v": 96, "oi": 154802}, {"t": "1049", "o": 794.05, "h": 794.6, "l": 793.75, "c": 794.1, "v": 129, "oi": 154804}, {"t": "1050", "o": 794.05, "h": 794.45, "l": 793.7, "c": 794.2, "v": 101, "oi": 154801}, {"t": "1051", "o": 794.2, "h": 794.6, "l": 793.45, "c": 793.55, "v": 85, "oi": 154811}, {"t": "1052", "o": 793.65, "h": 794.0, "l": 793.0, "c": 793.9, "v": 198, "oi": 154785}, {"t": "1053", "o": 793.9, "h": 794.1, "l": 793.55, "c": 793.55, "v": 119, "oi": 154818}, {"t": "1054", "o": 793.5, "h": 793.5, "l": 792.9, "c": 793.25, "v": 93, "oi": 154829}, {"t": "1055", "o": 793.15, "h": 793.55, "l": 793.0, "c": 793.15, "v": 109, "oi": 154817}, {"t": "1056", "o": 793.0, "h": 793.5, "l": 792.75, "c": 792.8, "v": 148, "oi": 154835}, {"t": "1057", "o": 792.8, "h": 793.7, "l": 792.1, "c": 792.1, "v": 130, "oi": 154829}, {"t": "1058", "o": 792.1, "h": 792.2, "l": 791.55, "c": 792.15, "v": 205, "oi": 154833}, {"t": "1059", "o": 792.05, "h": 792.7, "l": 791.9, "c": 792.6, "v": 177, "oi": 154853}, {"t": "1100", "o": 792.65, "h": 793.65, "l": 791.9, "c": 793.35, "v": 216, "oi": 154855}, {"t": "1101", "o": 793.3, "h": 793.65, "l": 792.15, "c": 792.2, "v": 134, "oi": 154844}, {"t": "1102", "o": 792.25, "h": 792.55, "l": 791.95, "c": 792.0, "v": 131, "oi": 154881}, {"t": "1103", "o": 792.0, "h": 793.15, "l": 791.85, "c": 793.15, "v": 110, "oi": 154887}, {"t": "1104", "o": 793.05, "h": 793.1, "l": 792.3, "c": 792.7, "v": 96, "oi": 154902}, {"t": "1105", "o": 792.65, "h": 793.25, "l": 792.2, "c": 792.55, "v": 118, "oi": 154915}, {"t": "1106", "o": 792.6, "h": 792.9, "l": 792.25, "c": 792.85, "v": 96, "oi": 154931}, {"t": "1107", "o": 792.85, "h": 792.85, "l": 791.9, "c": 792.65, "v": 209, "oi": 154952}, {"t": "1108", "o": 792.7, "h": 792.7, "l": 792.25, "c": 792.6, "v": 88, "oi": 154987}, {"t": "1109", "o": 792.5, "h": 792.65, "l": 792.1, "c": 792.1, "v": 74, "oi": 155004}, {"t": "1110", "o": 792.1, "h": 792.15, "l": 791.1, "c": 791.15, "v": 278, "oi": 155045}, {"t": "1111", "o": 791.2, "h": 791.35, "l": 790.75, "c": 791.3, "v": 271, "oi": 155015}, {"t": "1112", "o": 791.25, "h": 791.7, "l": 791.0, "c": 791.5, "v": 126, "oi": 155025}, {"t": "1113", "o": 791.45, "h": 791.8, "l": 791.1, "c": 791.75, "v": 89, "oi": 155051}, {"t": "1114", "o": 791.7, "h": 792.6, "l": 790.85, "c": 791.55, "v": 314, "oi": 155036}, {"t": "1115", "o": 791.6, "h": 791.8, "l": 791.3, "c": 791.6, "v": 75, "oi": 155049}, {"t": "1116", "o": 791.6, "h": 791.6, "l": 790.4, "c": 790.45, "v": 151, "oi": 155055}, {"t": "1117", "o": 790.5, "h": 790.55, "l": 789.95, "c": 790.25, "v": 229, "oi": 155044}, {"t": "1118", "o": 790.25, "h": 790.95, "l": 790.1, "c": 790.9, "v": 159, "oi": 155062}, {"t": "1119", "o": 790.75, "h": 791.0, "l": 790.1, "c": 790.15, "v": 108, "oi": 155073}, {"t": "1120", "o": 790.2, "h": 790.2, "l": 788.95, "c": 789.2, "v": 305, "oi": 155041}, {"t": "1121", "o": 789.25, "h": 789.35, "l": 788.15, "c": 788.15, "v": 321, "oi": 155106}, {"t": "1122", "o": 788.15, "h": 788.7, "l": 787.8, "c": 788.2, "v": 361, "oi": 155141}, {"t": "1123", "o": 788.2, "h": 789.55, "l": 788.05, "c": 789.3, "v": 312, "oi": 155170}, {"t": "1124", "o": 789.3, "h": 789.65, "l": 788.85, "c": 789.65, "v": 154, "oi": 155203}, {"t": "1125", "o": 789.7, "h": 789.9, "l": 789.15, "c": 789.4, "v": 152, "oi": 155188}, {"t": "1126", "o": 789.35, "h": 790.1, "l": 789.15, "c": 789.85, "v": 167, "oi": 155213}, {"t": "1127", "o": 789.8, "h": 789.8, "l": 789.25, "c": 789.45, "v": 110, "oi": 155216}, {"t": "1128", "o": 789.35, "h": 789.4, "l": 788.65, "c": 788.75, "v": 223, "oi": 155198}, {"t": "1129", "o": 788.7, "h": 788.85, "l": 788.5, "c": 788.65, "v": 207, "oi": 155157}, {"t": "1130", "o": 788.55, "h": 788.7, "l": 787.2, "c": 787.5, "v": 570, "oi": 155169}, {"t": "1131", "o": 787.5, "h": 787.5, "l": 786.8, "c": 787.05, "v": 516, "oi": 155141}, {"t": "1132", "o": 787.1, "h": 788.6, "l": 787.05, "c": 788.4, "v": 278, "oi": 155115}, {"t": "1133", "o": 788.3, "h": 788.8, "l": 788.05, "c": 788.8, "v": 176, "oi": 155129}, {"t": "1134", "o": 788.7, "h": 789.8, "l": 788.7, "c": 789.65, "v": 176, "oi": 155164}, {"t": "1135", "o": 789.5, "h": 790.95, "l": 789.5, "c": 790.85, "v": 274, "oi": 155170}, {"t": "1136", "o": 790.8, "h": 790.8, "l": 790.05, "c": 790.05, "v": 172, "oi": 155162}, {"t": "1137", "o": 790.05, "h": 791.1, "l": 790.0, "c": 791.1, "v": 95, "oi": 155167}, {"t": "1138", "o": 791.05, "h": 791.05, "l": 790.45, "c": 790.85, "v": 84, "oi": 155151}, {"t": "1139", "o": 790.8, "h": 791.95, "l": 790.3, "c": 791.85, "v": 171, "oi": 155162}, {"t": "1140", "o": 791.85, "h": 791.85, "l": 791.25, "c": 791.75, "v": 105, "oi": 155140}, {"t": "1141", "o": 791.75, "h": 791.85, "l": 791.35, "c": 791.65, "v": 64, "oi": 155138}, {"t": "1142", "o": 791.55, "h": 792.0, "l": 790.85, "c": 790.85, "v": 154, "oi": 155119}, {"t": "1143", "o": 790.85, "h": 791.45, "l": 790.75, "c": 791.4, "v": 86, "oi": 155085}, {"t": "1144", "o": 791.35, "h": 791.35, "l": 790.7, "c": 791.1, "v": 57, "oi": 155072}, {"t": "1145", "o": 791.05, "h": 791.55, "l": 790.55, "c": 791.35, "v": 108, "oi": 155056}, {"t": "1146", "o": 791.35, "h": 791.75, "l": 791.15, "c": 791.6, "v": 67, "oi": 155056}, {"t": "1147", "o": 791.55, "h": 791.7, "l": 790.75, "c": 790.95, "v": 70, "oi": 155054}, {"t": "1148", "o": 790.9, "h": 791.05, "l": 790.4, "c": 790.45, "v": 74, "oi": 155047}, {"t": "1149", "o": 790.55, "h": 790.65, "l": 790.15, "c": 790.15, "v": 78, "oi": 155036}, {"t": "1150", "o": 790.25, "h": 790.35, "l": 789.75, "c": 790.15, "v": 109, "oi": 155022}, {"t": "1151", "o": 790.05, "h": 790.45, "l": 789.75, "c": 790.45, "v": 81, "oi": 154887}, {"t": "1152", "o": 790.45, "h": 790.6, "l": 789.75, "c": 789.8, "v": 100, "oi": 154887}, {"t": "1153", "o": 789.75, "h": 790.55, "l": 789.75, "c": 790.55, "v": 72, "oi": 154884}, {"t": "1154", "o": 790.6, "h": 790.9, "l": 790.3, "c": 790.4, "v": 71, "oi": 154868}, {"t": "1155", "o": 790.35, "h": 791.2, "l": 790.2, "c": 791.05, "v": 78, "oi": 154861}, {"t": "1156", "o": 791.05, "h": 791.3, "l": 790.8, "c": 791.2, "v": 81, "oi": 154864}, {"t": "1157", "o": 791.25, "h": 791.25, "l": 790.9, "c": 791.05, "v": 68, "oi": 154842}, {"t": "1158", "o": 791.05, "h": 792.05, "l": 791.05, "c": 791.95, "v": 123, "oi": 154835}, {"t": "1159", "o": 791.95, "h": 792.0, "l": 790.9, "c": 790.9, "v": 110, "oi": 154802}, {"t": "1200", "o": 790.85, "h": 791.2, "l": 790.5, "c": 791.15, "v": 114, "oi": 154799}, {"t": "1201", "o": 791.0, "h": 791.05, "l": 790.4, "c": 790.5, "v": 98, "oi": 154808}, {"t": "1202", "o": 790.45, "h": 790.55, "l": 790.05, "c": 790.1, "v": 141, "oi": 154802}, {"t": "1203", "o": 790.05, "h": 790.25, "l": 789.6, "c": 789.7, "v": 126, "oi": 154827}, {"t": "1204", "o": 789.7, "h": 789.75, "l": 789.1, "c": 789.5, "v": 106, "oi": 154833}, {"t": "1205", "o": 789.55, "h": 789.9, "l": 789.05, "c": 789.85, "v": 109, "oi": 154851}, {"t": "1206", "o": 789.85, "h": 789.85, "l": 788.85, "c": 789.05, "v": 81, "oi": 154860}, {"t": "1207", "o": 789.05, "h": 789.05, "l": 788.5, "c": 788.9, "v": 139, "oi": 154871}, {"t": "1208", "o": 788.9, "h": 788.95, "l": 788.4, "c": 788.95, "v": 88, "oi": 154864}, {"t": "1209", "o": 788.75, "h": 789.3, "l": 788.7, "c": 788.95, "v": 74, "oi": 154859}, {"t": "1210", "o": 788.85, "h": 789.3, "l": 788.8, "c": 789.15, "v": 89, "oi": 154837}, {"t": "1211", "o": 789.2, "h": 790.0, "l": 789.15, "c": 789.8, "v": 152, "oi": 154832}, {"t": "1212", "o": 789.75, "h": 789.9, "l": 789.4, "c": 789.9, "v": 87, "oi": 154812}, {"t": "1213", "o": 789.9, "h": 790.8, "l": 789.45, "c": 790.75, "v": 154, "oi": 154787}, {"t": "1214", "o": 790.75, "h": 790.85, "l": 790.0, "c": 790.05, "v": 147, "oi": 154741}, {"t": "1215", "o": 790.05, "h": 790.35, "l": 789.8, "c": 790.25, "v": 93, "oi": 154725}, {"t": "1216", "o": 790.15, "h": 790.5, "l": 789.6, "c": 789.75, "v": 131, "oi": 154720}, {"t": "1217", "o": 789.8, "h": 790.35, "l": 789.6, "c": 790.1, "v": 102, "oi": 154671}, {"t": "1218", "o": 790.0, "h": 790.2, "l": 789.45, "c": 790.2, "v": 155, "oi": 154640}, {"t": "1219", "o": 790.1, "h": 790.45, "l": 789.8, "c": 789.8, "v": 155, "oi": 154600}, {"t": "1220", "o": 789.75, "h": 790.25, "l": 789.65, "c": 790.15, "v": 107, "oi": 154571}, {"t": "1221", "o": 790.25, "h": 790.7, "l": 790.15, "c": 790.65, "v": 129, "oi": 154578}, {"t": "1222", "o": 790.6, "h": 791.25, "l": 790.35, "c": 791.2, "v": 183, "oi": 154556}, {"t": "1223", "o": 791.15, "h": 791.55, "l": 790.8, "c": 790.8, "v": 167, "oi": 154571}, {"t": "1224", "o": 790.75, "h": 790.95, "l": 790.5, "c": 790.95, "v": 85, "oi": 154562}, {"t": "1225", "o": 790.95, "h": 791.15, "l": 790.5, "c": 791.05, "v": 51, "oi": 154541}, {"t": "1226", "o": 791.0, "h": 791.4, "l": 790.85, "c": 791.4, "v": 79, "oi": 154549}, {"t": "1227", "o": 791.4, "h": 791.65, "l": 790.9, "c": 791.05, "v": 162, "oi": 154540}, {"t": "1228", "o": 791.0, "h": 791.45, "l": 790.9, "c": 791.35, "v": 62, "oi": 154534}, {"t": "1229", "o": 791.35, "h": 791.9, "l": 791.15, "c": 791.6, "v": 78, "oi": 154508}, {"t": "1230", "o": 791.6, "h": 792.65, "l": 791.5, "c": 791.6, "v": 309, "oi": 154477}, {"t": "1231", "o": 791.6, "h": 791.65, "l": 791.1, "c": 791.45, "v": 107, "oi": 154463}, {"t": "1232", "o": 791.45, "h": 791.45, "l": 790.35, "c": 790.35, "v": 99, "oi": 154457}, {"t": "1233", "o": 790.4, "h": 790.85, "l": 790.25, "c": 790.8, "v": 104, "oi": 154457}, {"t": "1234", "o": 790.85, "h": 791.3, "l": 790.75, "c": 791.2, "v": 91, "oi": 154441}, {"t": "1235", "o": 791.25, "h": 791.5, "l": 791.05, "c": 791.15, "v": 105, "oi": 154433}, {"t": "1236", "o": 791.1, "h": 791.15, "l": 790.8, "c": 791.0, "v": 80, "oi": 154404}, {"t": "1237", "o": 790.9, "h": 791.5, "l": 790.8, "c": 790.8, "v": 69, "oi": 154402}, {"t": "1238", "o": 790.8, "h": 790.85, "l": 790.15, "c": 790.2, "v": 96, "oi": 154390}, {"t": "1239", "o": 790.25, "h": 790.5, "l": 789.65, "c": 789.8, "v": 94, "oi": 154369}, {"t": "1240", "o": 789.7, "h": 790.15, "l": 789.45, "c": 790.15, "v": 88, "oi": 154365}, {"t": "1241", "o": 790.1, "h": 790.3, "l": 789.75, "c": 790.05, "v": 74, "oi": 154358}, {"t": "1242", "o": 790.0, "h": 790.0, "l": 789.4, "c": 789.5, "v": 99, "oi": 154341}, {"t": "1243", "o": 789.45, "h": 789.55, "l": 788.85, "c": 789.25, "v": 179, "oi": 154317}, {"t": "1244", "o": 789.2, "h": 789.25, "l": 788.95, "c": 789.15, "v": 101, "oi": 154305}, {"t": "1245", "o": 789.1, "h": 790.1, "l": 789.1, "c": 789.45, "v": 117, "oi": 154293}, {"t": "1246", "o": 789.45, "h": 789.8, "l": 789.3, "c": 789.8, "v": 121, "oi": 154280}, {"t": "1247", "o": 789.9, "h": 790.0, "l": 789.55, "c": 789.9, "v": 90, "oi": 154288}, {"t": "1248", "o": 789.95, "h": 790.3, "l": 789.65, "c": 789.75, "v": 72, "oi": 154281}, {"t": "1249", "o": 789.8, "h": 789.85, "l": 789.35, "c": 789.5, "v": 121, "oi": 154290}, {"t": "1250", "o": 789.55, "h": 789.6, "l": 788.9, "c": 789.4, "v": 103, "oi": 154289}, {"t": "1251", "o": 789.3, "h": 789.4, "l": 788.8, "c": 788.95, "v": 61, "oi": 154283}, {"t": "1252", "o": 789.0, "h": 789.35, "l": 788.9, "c": 789.3, "v": 58, "oi": 154284}, {"t": "1253", "o": 789.25, "h": 789.3, "l": 788.2, "c": 788.35, "v": 116, "oi": 154283}, {"t": "1254", "o": 788.3, "h": 788.35, "l": 787.7, "c": 787.95, "v": 195, "oi": 154275}, {"t": "1255", "o": 787.95, "h": 788.5, "l": 787.8, "c": 788.0, "v": 113, "oi": 154281}, {"t": "1256", "o": 788.0, "h": 788.35, "l": 787.85, "c": 788.15, "v": 76, "oi": 154283}, {"t": "1257", "o": 788.05, "h": 788.55, "l": 788.05, "c": 788.4, "v": 55, "oi": 154267}, {"t": "1258", "o": 788.3, "h": 788.3, "l": 787.8, "c": 788.15, "v": 90, "oi": 154260}, {"t": "1259", "o": 788.05, "h": 788.1, "l": 787.65, "c": 788.1, "v": 143, "oi": 154243}, {"t": "1300", "o": 788.15, "h": 788.3, "l": 786.8, "c": 787.15, "v": 402, "oi": 154266}, {"t": "1301", "o": 787.15, "h": 787.65, "l": 787.1, "c": 787.5, "v": 151, "oi": 154304}, {"t": "1302", "o": 787.4, "h": 787.45, "l": 787.05, "c": 787.2, "v": 97, "oi": 154294}, {"t": "1303", "o": 787.2, "h": 787.5, "l": 787.1, "c": 787.45, "v": 101, "oi": 154295}, {"t": "1304", "o": 787.45, "h": 787.55, "l": 786.95, "c": 787.45, "v": 90, "oi": 154306}, {"t": "1305", "o": 787.55, "h": 787.7, "l": 786.35, "c": 786.4, "v": 206, "oi": 154288}, {"t": "1306", "o": 786.3, "h": 786.6, "l": 786.1, "c": 786.4, "v": 221, "oi": 154287}, {"t": "1307", "o": 786.35, "h": 786.55, "l": 786.05, "c": 786.2, "v": 178, "oi": 154284}, {"t": "1308", "o": 786.15, "h": 786.65, "l": 786.1, "c": 786.3, "v": 96, "oi": 154290}, {"t": "1309", "o": 786.35, "h": 786.9, "l": 786.25, "c": 786.75, "v": 138, "oi": 154290}, {"t": "1310", "o": 786.7, "h": 787.15, "l": 786.45, "c": 786.45, "v": 183, "oi": 154314}, {"t": "1311", "o": 786.4, "h": 786.4, "l": 785.6, "c": 785.75, "v": 196, "oi": 154315}, {"t": "1312", "o": 785.7, "h": 786.05, "l": 785.65, "c": 785.95, "v": 170, "oi": 154313}, {"t": "1313", "o": 785.85, "h": 786.05, "l": 785.45, "c": 785.65, "v": 144, "oi": 154301}, {"t": "1314", "o": 785.65, "h": 786.05, "l": 785.45, "c": 786.05, "v": 115, "oi": 154291}, {"t": "1315", "o": 786.0, "h": 786.0, "l": 785.25, "c": 785.45, "v": 329, "oi": 154282}, {"t": "1316", "o": 785.5, "h": 785.65, "l": 784.85, "c": 784.95, "v": 310, "oi": 154244}, {"t": "1317", "o": 784.9, "h": 784.95, "l": 784.4, "c": 784.8, "v": 228, "oi": 154184}, {"t": "1318", "o": 784.85, "h": 784.85, "l": 783.1, "c": 783.25, "v": 397, "oi": 154189}, {"t": "1319", "o": 783.15, "h": 783.6, "l": 782.9, "c": 783.1, "v": 283, "oi": 154220}, {"t": "1320", "o": 783.1, "h": 783.9, "l": 783.0, "c": 783.85, "v": 157, "oi": 154230}, {"t": "1321", "o": 783.8, "h": 784.45, "l": 783.5, "c": 784.4, "v": 204, "oi": 154245}, {"t": "1322", "o": 784.35, "h": 785.2, "l": 784.1, "c": 785.0, "v": 216, "oi": 154247}, {"t": "1323", "o": 785.0, "h": 785.85, "l": 784.85, "c": 784.95, "v": 320, "oi": 154303}, {"t": "1324", "o": 785.05, "h": 785.4, "l": 784.95, "c": 785.3, "v": 122, "oi": 154302}, {"t": "1325", "o": 785.35, "h": 785.95, "l": 785.1, "c": 785.85, "v": 147, "oi": 154323}, {"t": "1326", "o": 785.8, "h": 786.2, "l": 785.35, "c": 785.45, "v": 191, "oi": 154327}, {"t": "1327", "o": 785.4, "h": 785.5, "l": 784.8, "c": 784.8, "v": 124, "oi": 154321}, {"t": "1328", "o": 784.9, "h": 785.15, "l": 784.75, "c": 785.1, "v": 86, "oi": 154316}, {"t": "1329", "o": 785.05, "h": 785.05, "l": 783.75, "c": 783.8, "v": 173, "oi": 154303}, {"t": "1330", "o": 783.85, "h": 784.55, "l": 783.85, "c": 784.3, "v": 114, "oi": 154297}, {"t": "1331", "o": 784.35, "h": 784.4, "l": 784.05, "c": 784.2, "v": 76, "oi": 154303}, {"t": "1332", "o": 784.15, "h": 784.3, "l": 783.75, "c": 784.15, "v": 122, "oi": 154321}, {"t": "1333", "o": 784.2, "h": 784.55, "l": 783.85, "c": 784.5, "v": 104, "oi": 154328}, {"t": "1334", "o": 784.45, "h": 785.1, "l": 784.4, "c": 785.05, "v": 136, "oi": 154308}, {"t": "1335", "o": 785.0, "h": 785.1, "l": 784.5, "c": 784.7, "v": 168, "oi": 154345}, {"t": "1336", "o": 784.7, "h": 785.45, "l": 784.65, "c": 784.95, "v": 118, "oi": 154352}, {"t": "1337", "o": 785.0, "h": 785.2, "l": 784.8, "c": 784.8, "v": 130, "oi": 154336}, {"t": "1338", "o": 784.9, "h": 785.35, "l": 784.75, "c": 784.9, "v": 211, "oi": 154259}, {"t": "1339", "o": 784.95, "h": 785.3, "l": 784.7, "c": 785.05, "v": 200, "oi": 154202}, {"t": "1340", "o": 785.1, "h": 785.15, "l": 784.5, "c": 784.65, "v": 131, "oi": 154160}, {"t": "1341", "o": 784.6, "h": 786.0, "l": 784.5, "c": 785.95, "v": 231, "oi": 154162}, {"t": "1342", "o": 785.9, "h": 786.6, "l": 785.75, "c": 786.4, "v": 174, "oi": 154152}, {"t": "1343", "o": 786.3, "h": 786.7, "l": 786.15, "c": 786.65, "v": 310, "oi": 154060}, {"t": "1344", "o": 786.7, "h": 786.7, "l": 785.95, "c": 786.2, "v": 135, "oi": 154028}, {"t": "1345", "o": 786.05, "h": 786.5, "l": 785.85, "c": 786.35, "v": 100, "oi": 154026}, {"t": "1346", "o": 786.4, "h": 786.6, "l": 786.1, "c": 786.15, "v": 131, "oi": 154018}, {"t": "1347", "o": 786.1, "h": 787.1, "l": 786.1, "c": 786.95, "v": 245, "oi": 154008}, {"t": "1348", "o": 786.9, "h": 787.05, "l": 786.55, "c": 786.8, "v": 126, "oi": 154005}, {"t": "1349", "o": 786.85, "h": 787.05, "l": 786.65, "c": 786.95, "v": 119, "oi": 153988}, {"t": "1350", "o": 787.05, "h": 787.2, "l": 786.65, "c": 787.1, "v": 176, "oi": 153998}, {"t": "1351", "o": 787.15, "h": 787.4, "l": 786.95, "c": 787.35, "v": 304, "oi": 153989}, {"t": "1352", "o": 787.3, "h": 787.75, "l": 786.7, "c": 786.8, "v": 229, "oi": 153942}, {"t": "1353", "o": 786.75, "h": 787.45, "l": 786.75, "c": 787.4, "v": 141, "oi": 153934}, {"t": "1354", "o": 787.35, "h": 787.55, "l": 787.05, "c": 787.15, "v": 88, "oi": 153906}, {"t": "1355", "o": 787.2, "h": 788.35, "l": 787.2, "c": 788.1, "v": 257, "oi": 153879}, {"t": "1356", "o": 788.05, "h": 788.15, "l": 787.75, "c": 788.0, "v": 159, "oi": 153838}, {"t": "1357", "o": 788.05, "h": 788.2, "l": 787.8, "c": 788.15, "v": 153, "oi": 153829}, {"t": "1358", "o": 788.1, "h": 788.15, "l": 787.55, "c": 788.0, "v": 159, "oi": 153808}, {"t": "1359", "o": 787.85, "h": 787.9, "l": 787.2, "c": 787.75, "v": 287, "oi": 153770}, {"t": "1400", "o": 787.75, "h": 787.75, "l": 786.45, "c": 786.5, "v": 245, "oi": 153766}, {"t": "1401", "o": 786.6, "h": 786.75, "l": 786.35, "c": 786.65, "v": 114, "oi": 153782}, {"t": "1402", "o": 786.5, "h": 786.9, "l": 786.35, "c": 786.8, "v": 140, "oi": 153800}, {"t": "1403", "o": 786.85, "h": 786.9, "l": 785.95, "c": 786.05, "v": 121, "oi": 153785}, {"t": "1404", "o": 786.05, "h": 786.05, "l": 784.65, "c": 784.65, "v": 461, "oi": 153791}, {"t": "1405", "o": 784.6, "h": 785.35, "l": 784.6, "c": 785.25, "v": 205, "oi": 153726}, {"t": "1406", "o": 785.25, "h": 786.15, "l": 784.95, "c": 786.0, "v": 201, "oi": 153689}, {"t": "1407", "o": 785.95, "h": 786.1, "l": 785.4, "c": 785.4, "v": 173, "oi": 153649}, {"t": "1408", "o": 785.4, "h": 785.85, "l": 785.4, "c": 785.85, "v": 99, "oi": 153627}, {"t": "1409", "o": 785.75, "h": 785.95, "l": 785.35, "c": 785.4, "v": 138, "oi": 153623}, {"t": "1410", "o": 785.4, "h": 786.2, "l": 784.95, "c": 785.05, "v": 153, "oi": 153632}, {"t": "1411", "o": 785.1, "h": 785.55, "l": 785.0, "c": 785.25, "v": 124, "oi": 153650}, {"t": "1412", "o": 785.2, "h": 785.65, "l": 785.15, "c": 785.6, "v": 95, "oi": 153654}, {"t": "1413", "o": 785.55, "h": 786.35, "l": 785.45, "c": 786.1, "v": 143, "oi": 153644}, {"t": "1414", "o": 786.05, "h": 786.1, "l": 785.5, "c": 785.65, "v": 164, "oi": 153590}, {"t": "1415", "o": 785.7, "h": 786.2, "l": 785.4, "c": 785.45, "v": 122, "oi": 153592}, {"t": "1416", "o": 785.45, "h": 785.5, "l": 785.1, "c": 785.35, "v": 117, "oi": 153590}, {"t": "1417", "o": 785.25, "h": 785.65, "l": 785.05, "c": 785.65, "v": 105, "oi": 153593}, {"t": "1418", "o": 785.6, "h": 786.0, "l": 785.5, "c": 785.65, "v": 68, "oi": 153590}, {"t": "1419", "o": 785.6, "h": 785.75, "l": 785.35, "c": 785.7, "v": 96, "oi": 153575}, {"t": "1420", "o": 785.7, "h": 786.05, "l": 784.95, "c": 785.1, "v": 143, "oi": 153578}, {"t": "1421", "o": 785.2, "h": 785.8, "l": 784.95, "c": 785.7, "v": 124, "oi": 153589}, {"t": "1422", "o": 785.7, "h": 785.75, "l": 784.6, "c": 784.7, "v": 175, "oi": 153588}, {"t": "1423", "o": 784.65, "h": 784.7, "l": 784.35, "c": 784.7, "v": 147, "oi": 153601}, {"t": "1424", "o": 784.7, "h": 784.75, "l": 783.95, "c": 784.25, "v": 230, "oi": 153585}, {"t": "1425", "o": 784.2, "h": 784.65, "l": 784.05, "c": 784.65, "v": 131, "oi": 153595}, {"t": "1426", "o": 784.6, "h": 784.8, "l": 784.05, "c": 784.15, "v": 151, "oi": 153604}, {"t": "1427", "o": 784.1, "h": 784.6, "l": 783.75, "c": 784.35, "v": 328, "oi": 153770}, {"t": "1428", "o": 784.3, "h": 784.35, "l": 783.85, "c": 783.95, "v": 262, "oi": 153800}, {"t": "1429", "o": 783.95, "h": 784.05, "l": 783.55, "c": 783.65, "v": 323, "oi": 153759}, {"t": "1430", "o": 783.7, "h": 783.75, "l": 782.95, "c": 783.45, "v": 425, "oi": 153744}, {"t": "1431", "o": 783.4, "h": 783.7, "l": 783.15, "c": 783.3, "v": 275, "oi": 153725}, {"t": "1432", "o": 783.25, "h": 783.55, "l": 783.1, "c": 783.4, "v": 138, "oi": 153761}, {"t": "1433", "o": 783.3, "h": 783.7, "l": 782.9, "c": 783.05, "v": 156, "oi": 153785}, {"t": "1434", "o": 783.05, "h": 783.2, "l": 782.55, "c": 782.6, "v": 193, "oi": 153784}, {"t": "1435", "o": 782.7, "h": 782.85, "l": 782.25, "c": 782.4, "v": 191, "oi": 153749}, {"t": "1436", "o": 782.4, "h": 782.85, "l": 782.35, "c": 782.35, "v": 108, "oi": 153749}, {"t": "1437", "o": 782.4, "h": 782.7, "l": 782.2, "c": 782.55, "v": 151, "oi": 153753}, {"t": "1438", "o": 782.6, "h": 782.95, "l": 782.4, "c": 782.75, "v": 203, "oi": 153766}, {"t": "1439", "o": 782.7, "h": 783.0, "l": 782.4, "c": 782.9, "v": 217, "oi": 153739}, {"t": "1440", "o": 782.95, "h": 783.6, "l": 782.85, "c": 783.4, "v": 193, "oi": 153729}, {"t": "1441", "o": 783.35, "h": 784.15, "l": 783.35, "c": 783.9, "v": 172, "oi": 153747}, {"t": "1442", "o": 783.9, "h": 784.45, "l": 783.9, "c": 784.15, "v": 134, "oi": 153765}, {"t": "1443", "o": 784.2, "h": 784.95, "l": 784.1, "c": 784.9, "v": 147, "oi": 153775}, {"t": "1444", "o": 784.85, "h": 784.9, "l": 783.55, "c": 783.6, "v": 241, "oi": 153789}, {"t": "1445", "o": 783.55, "h": 783.9, "l": 783.15, "c": 783.25, "v": 209, "oi": 153778}, {"t": "1446", "o": 783.3, "h": 783.7, "l": 782.8, "c": 783.4, "v": 216, "oi": 153768}, {"t": "1447", "o": 783.4, "h": 783.85, "l": 783.35, "c": 783.85, "v": 97, "oi": 153770}, {"t": "1448", "o": 783.8, "h": 783.8, "l": 783.45, "c": 783.65, "v": 116, "oi": 153760}, {"t": "1449", "o": 783.6, "h": 784.25, "l": 783.55, "c": 784.0, "v": 136, "oi": 153759}, {"t": "1450", "o": 783.95, "h": 784.1, "l": 783.35, "c": 783.5, "v": 197, "oi": 153726}, {"t": "1451", "o": 783.45, "h": 783.5, "l": 782.9, "c": 782.9, "v": 215, "oi": 153678}, {"t": "1452", "o": 782.85, "h": 784.15, "l": 782.75, "c": 784.15, "v": 198, "oi": 153680}, {"t": "1453", "o": 784.05, "h": 784.25, "l": 783.85, "c": 784.0, "v": 157, "oi": 153666}, {"t": "1454", "o": 784.0, "h": 784.5, "l": 783.8, "c": 784.35, "v": 179, "oi": 153681}, {"t": "1455", "o": 784.25, "h": 784.7, "l": 783.95, "c": 784.7, "v": 231, "oi": 153688}, {"t": "1456", "o": 784.65, "h": 785.05, "l": 784.45, "c": 784.75, "v": 196, "oi": 153714}, {"t": "1457", "o": 784.7, "h": 784.75, "l": 784.3, "c": 784.7, "v": 113, "oi": 153719}, {"t": "1458", "o": 784.65, "h": 784.65, "l": 784.0, "c": 784.45, "v": 129, "oi": 153728}, {"t": "1459", "o": 784.4, "h": 784.75, "l": 784.25, "c": 784.65, "v": 228, "oi": 153783}, {"t": "1500", "o": 784.65, "h": 784.95, "l": 784.25, "c": 784.4, "v": 266, "oi": 153764}, {"t": "1501", "o": 784.3, "h": 784.55, "l": 783.9, "c": 784.25, "v": 167, "oi": 153747}, {"t": "1502", "o": 784.3, "h": 784.3, "l": 783.3, "c": 783.8, "v": 202, "oi": 153743}, {"t": "1503", "o": 783.75, "h": 783.85, "l": 782.65, "c": 782.65, "v": 207, "oi": 153730}, {"t": "1504", "o": 782.7, "h": 783.2, "l": 782.55, "c": 783.15, "v": 123, "oi": 153736}, {"t": "1505", "o": 783.1, "h": 783.5, "l": 782.75, "c": 783.05, "v": 206, "oi": 153729}, {"t": "1506", "o": 783.0, "h": 783.4, "l": 782.85, "c": 782.95, "v": 140, "oi": 153727}, {"t": "1507", "o": 782.95, "h": 783.25, "l": 782.7, "c": 782.85, "v": 153, "oi": 153727}, {"t": "1508", "o": 782.8, "h": 782.95, "l": 782.6, "c": 782.9, "v": 149, "oi": 153713}, {"t": "1509", "o": 782.8, "h": 783.65, "l": 782.75, "c": 783.55, "v": 232, "oi": 153734}, {"t": "1510", "o": 783.6, "h": 784.0, "l": 783.3, "c": 783.45, "v": 314, "oi": 153747}, {"t": "1511", "o": 783.5, "h": 783.6, "l": 782.95, "c": 783.2, "v": 158, "oi": 153746}, {"t": "1512", "o": 783.2, "h": 783.55, "l": 783.0, "c": 783.35, "v": 225, "oi": 153743}, {"t": "1513", "o": 783.4, "h": 783.45, "l": 783.0, "c": 783.0, "v": 180, "oi": 153742}, {"t": "1514", "o": 782.95, "h": 783.75, "l": 782.95, "c": 783.65, "v": 299, "oi": 153754}, {"t": "1515", "o": 783.6, "h": 784.25, "l": 783.55, "c": 784.0, "v": 387, "oi": 153741}, {"t": "1516", "o": 784.05, "h": 784.2, "l": 783.8, "c": 784.0, "v": 264, "oi": 153653}, {"t": "1517", "o": 783.95, "h": 784.2, "l": 783.75, "c": 784.0, "v": 243, "oi": 153635}, {"t": "1518", "o": 784.05, "h": 784.1, "l": 783.65, "c": 783.65, "v": 223, "oi": 153615}, {"t": "1519", "o": 783.75, "h": 783.75, "l": 782.9, "c": 783.2, "v": 365, "oi": 153558}, {"t": "1520", "o": 783.25, "h": 783.45, "l": 782.9, "c": 783.25, "v": 234, "oi": 153519}, {"t": "1521", "o": 783.25, "h": 783.65, "l": 783.1, "c": 783.35, "v": 180, "oi": 153498}, {"t": "1522", "o": 783.35, "h": 783.85, "l": 783.25, "c": 783.7, "v": 206, "oi": 153465}, {"t": "1523", "o": 783.65, "h": 784.15, "l": 783.6, "c": 784.15, "v": 172, "oi": 153421}, {"t": "1524", "o": 784.1, "h": 784.75, "l": 784.1, "c": 784.7, "v": 362, "oi": 153416}, {"t": "1525", "o": 784.7, "h": 784.95, "l": 784.5, "c": 784.9, "v": 321, "oi": 153392}, {"t": "1526", "o": 784.9, "h": 785.45, "l": 784.85, "c": 785.15, "v": 371, "oi": 153327}, {"t": "1527", "o": 785.1, "h": 785.25, "l": 784.85, "c": 785.15, "v": 289, "oi": 153258}, {"t": "1528", "o": 785.15, "h": 785.25, "l": 784.95, "c": 785.0, "v": 355, "oi": 153280}, {"t": "1529", "o": 785.0, "h": 785.35, "l": 784.95, "c": 785.25, "v": 457, "oi": 153192}, {"t": "1530", "o": 785.25, "h": 785.6, "l": 785.0, "c": 785.15, "v": 660, "oi": 153127}, {"t": "1531", "o": 785.15, "h": 785.65, "l": 785.0, "c": 785.6, "v": 347, "oi": 153156}, {"t": "1532", "o": 785.55, "h": 785.8, "l": 785.35, "c": 785.8, "v": 318, "oi": 153144}, {"t": "1533", "o": 785.8, "h": 785.85, "l": 785.45, "c": 785.45, "v": 302, "oi": 153190}, {"t": "1534", "o": 785.45, "h": 785.75, "l": 785.45, "c": 785.5, "v": 223, "oi": 153222}, {"t": "1545", "o": 785.45, "h": 785.45, "l": 785.45, "c": 785.45, "v": 2806, "oi": 153228}], "flows": [{"t": "0845", "외국인": 0, "기관계": 0, "개인": 0, "외국인·콜": 0, "외국인·풋": 0}, {"t": "0846", "외국인": 130, "기관계": 21, "개인": -152, "외국인·콜": 0, "외국인·풋": 0}, {"t": "0847", "외국인": 295, "기관계": 9, "개인": -309, "외국인·콜": 0, "외국인·풋": 0}, {"t": "0848", "외국인": 172, "기관계": 13, "개인": -192, "외국인·콜": 0, "외국인·풋": 0}, {"t": "0849", "외국인": 208, "기관계": 3, "개인": -220, "외국인·콜": 0, "외국인·풋": 0}, {"t": "0850", "외국인": 252, "기관계": 3, "개인": -262, "외국인·콜": 0, "외국인·풋": 0}, {"t": "0851", "외국인": 331, "기관계": 3, "개인": -339, "외국인·콜": 0, "외국인·풋": 0}, {"t": "0852", "외국인": 317, "기관계": 1, "개인": -325, "외국인·콜": 0, "외국인·풋": 0}, {"t": "0853", "외국인": 347, "기관계": 1, "개인": -355, "외국인·콜": 0, "외국인·풋": -1}, {"t": "0854", "외국인": 431, "기관계": 1, "개인": -439, "외국인·콜": 0, "외국인·풋": 0}, {"t": "0855", "외국인": 544, "기관계": 1, "개인": -546, "외국인·콜": 0, "외국인·풋": -1}, {"t": "0856", "외국인": 546, "기관계": -4, "개인": -542, "외국인·콜": 0, "외국인·풋": -1}, {"t": "0857", "외국인": 596, "기관계": -52, "개인": -542, "외국인·콜": 0, "외국인·풋": 0}, {"t": "0858", "외국인": 620, "기관계": -44, "개인": -572, "외국인·콜": 0, "외국인·풋": -1}, {"t": "0859", "외국인": 594, "기관계": -40, "개인": -556, "외국인·콜": 0, "외국인·풋": 0}, {"t": "0900", "외국인": 744, "기관계": -118, "개인": -616, "외국인·콜": 0, "외국인·풋": 0}, {"t": "0901", "외국인": 634, "기관계": 63, "개인": -686, "외국인·콜": 0, "외국인·풋": -1, "외국인·코스피": 36, "외국인·코스닥": -177}, {"t": "0902", "외국인": 666, "기관계": -56, "개인": -613, "외국인·콜": 0, "외국인·풋": -2}, {"t": "0903", "외국인": 618, "기관계": -103, "개인": -511, "외국인·콜": 0, "외국인·풋": -2, "외국인·코스피": -78, "외국인·코스닥": -330}, {"t": "0904", "외국인": 761, "기관계": -153, "개인": -596, "외국인·콜": 0, "외국인·풋": -3, "외국인·코스피": -202, "외국인·코스닥": -437}, {"t": "0905", "외국인": 808, "기관계": -194, "개인": -600, "외국인·콜": 0, "외국인·풋": -3}, {"t": "0906", "외국인": 657, "기관계": -171, "개인": -457, "외국인·콜": 0, "외국인·풋": -3, "외국인·코스피": -257, "외국인·코스닥": -524}, {"t": "0907", "외국인": 542, "기관계": -129, "개인": -380, "외국인·콜": 0, "외국인·풋": -3, "외국인·코스피": -297, "외국인·코스닥": -565}, {"t": "0908", "외국인": 584, "기관계": -173, "개인": -364, "외국인·콜": 0, "외국인·풋": -3}, {"t": "0909", "외국인": 552, "기관계": -155, "개인": -334, "외국인·코스피": -387, "외국인·코스닥": -609}, {"t": "0910", "외국인": 416, "기관계": -113, "개인": -238, "외국인·콜": 0, "외국인·풋": -3, "외국인·코스피": -385, "외국인·코스닥": -606}, {"t": "0911", "외국인": 270, "기관계": 22, "개인": -250, "외국인·콜": -1, "외국인·풋": -3}, {"t": "0912", "외국인": 222, "기관계": 38, "개인": -232, "외국인·콜": 0, "외국인·풋": -3, "외국인·코스피": -524, "외국인·코스닥": -619}, {"t": "0913", "외국인": 154, "기관계": 46, "개인": -194, "외국인·콜": 0, "외국인·풋": -3, "외국인·코스피": -655, "외국인·코스닥": -682}, {"t": "0914", "외국인": 130, "기관계": 94, "개인": -226, "외국인·콜": 0, "외국인·풋": -3}, {"t": "0915", "외국인": 100, "기관계": 130, "개인": -236, "외국인·콜": 0, "외국인·풋": -4, "외국인·코스피": -774, "외국인·코스닥": -708}, {"t": "0916", "외국인": 3, "기관계": 172, "개인": -178, "외국인·콜": 0, "외국인·풋": -4, "외국인·코스피": -903, "외국인·코스닥": -767}, {"t": "0917", "외국인": 7, "기관계": 172, "개인": -186, "외국인·콜": 0, "외국인·풋": -4}, {"t": "0918", "외국인": -271, "기관계": 323, "개인": -57, "외국인·콜": 0, "외국인·풋": -4, "외국인·코스피": -1091, "외국인·코스닥": -790}, {"t": "0919", "외국인": -110, "기관계": 263, "개인": -140, "외국인·콜": 0, "외국인·풋": -4, "외국인·코스피": -1297, "외국인·코스닥": -896}, {"t": "0920", "외국인": -124, "기관계": 333, "개인": -182, "외국인·콜": 0, "외국인·풋": -4}, {"t": "0921", "외국인": 213, "기관계": 134, "개인": -330, "외국인·콜": -1, "외국인·풋": -4, "외국인·코스피": -1339, "외국인·코스닥": -831}, {"t": "0922", "외국인": 327, "기관계": 106, "개인": -409, "외국인·콜": -1, "외국인·풋": -3, "외국인·코스피": -1321, "외국인·코스닥": -902}, {"t": "0923", "외국인": 415, "기관계": 90, "개인": -457, "외국인·콜": -1, "외국인·풋": -3}, {"t": "0924", "외국인": 427, "기관계": 88, "개인": -463, "외국인·콜": -2, "외국인·풋": -3, "외국인·코스피": -1415, "외국인·코스닥": -931}, {"t": "0925", "외국인": 427, "기관계": 96, "개인": -475, "외국인·콜": -2, "외국인·풋": -3, "외국인·코스피": -1523, "외국인·코스닥": -995}, {"t": "0926", "외국인": 365, "기관계": 128, "개인": -435, "외국인·콜": -2, "외국인·풋": -4}, {"t": "0927", "외국인": 505, "기관계": 62, "개인": -509, "외국인·콜": -2, "외국인·풋": -4, "외국인·코스피": -1566, "외국인·코스닥": -998}, {"t": "0928", "외국인": 511, "기관계": 86, "개인": -531, "외국인·콜": -2, "외국인·풋": -3, "외국인·코스피": -1669, "외국인·코스닥": -1046}, {"t": "0929", "외국인": 393, "기관계": 179, "개인": -507, "외국인·콜": -3, "외국인·풋": -3}, {"t": "0930", "외국인": 330, "기관계": 255, "개인": -517, "외국인·콜": -3, "외국인·풋": -3, "외국인·코스피": -1725, "외국인·코스닥": -1037}, {"t": "0931", "외국인": 320, "기관계": 371, "개인": -603, "외국인·콜": -3, "외국인·풋": -4, "외국인·코스피": -1754, "외국인·코스닥": -1068}, {"t": "0932", "외국인": 119, "기관계": 365, "개인": -396, "외국인·콜": -3, "외국인·풋": -4}, {"t": "0933", "외국인": 156, "기관계": 380, "개인": -441, "외국인·콜": -3, "외국인·풋": -4, "외국인·코스피": -1854, "외국인·코스닥": -1097}, {"t": "0934", "외국인": 238, "기관계": 380, "개인": -541, "외국인·콜": -3, "외국인·풋": -4, "외국인·코스피": -1892, "외국인·코스닥": -1090}, {"t": "0935", "외국인": 264, "기관계": 367, "개인": -565, "외국인·콜": -3, "외국인·풋": -4}, {"t": "0936", "외국인": 296, "기관계": 319, "개인": -561, "외국인·콜": -3, "외국인·풋": -4, "외국인·코스피": -1966, "외국인·코스닥": -1089}, {"t": "0937", "외국인": 270, "기관계": 307, "개인": -529, "외국인·콜": -3, "외국인·풋": -4, "외국인·코스피": -1991, "외국인·코스닥": -1112}, {"t": "0938", "외국인": 262, "기관계": 307, "개인": -521, "외국인·콜": -3, "외국인·풋": -4}, {"t": "0939", "외국인": 228, "기관계": 307, "개인": -487, "외국인·콜": -3, "외국인·풋": -4, "외국인·코스피": -1991, "외국인·코스닥": -1089}, {"t": "0940", "외국인": 252, "기관계": 333, "개인": -529, "외국인·콜": -3, "외국인·풋": -4, "외국인·코스피": -2042, "외국인·코스닥": -1141}, {"t": "0941", "외국인": 202, "기관계": 347, "개인": -495, "외국인·콜": -3, "외국인·풋": -4}, {"t": "0942", "외국인": 244, "기관계": 375, "개인": -567, "외국인·콜": -3, "외국인·풋": -4, "외국인·코스피": -2092, "외국인·코스닥": -1197}, {"t": "0943", "외국인": 313, "기관계": 307, "개인": -581, "외국인·콜": -3, "외국인·풋": -4, "외국인·코스피": -2210, "외국인·코스닥": -1188}, {"t": "0944", "외국인": 228, "기관계": 309, "개인": -505, "외국인·콜": -3, "외국인·풋": -4}, {"t": "0945", "외국인": 136, "기관계": 428, "개인": -531, "외국인·콜": -4, "외국인·풋": -4, "외국인·코스피": -2307, "외국인·코스닥": -1238}, {"t": "0946", "외국인": 124, "기관계": 563, "개인": -652, "외국인·콜": -4, "외국인·풋": -4, "외국인·코스피": -2522, "외국인·코스닥": -1261}, {"t": "0947", "외국인": 132, "기관계": 545, "개인": -650, "외국인·콜": -4, "외국인·풋": -3}, {"t": "0948", "외국인": 156, "기관계": 587, "개인": -731, "외국인·콜": -4, "외국인·풋": -3, "외국인·코스피": -2771, "외국인·코스닥": -1307}, {"t": "0949", "외국인": 240, "기관계": 559, "개인": -813, "외국인·콜": -5, "외국인·풋": -3, "외국인·코스피": -2762, "외국인·코스닥": -1246}, {"t": "0950", "외국인": 307, "기관계": 555, "개인": -874, "외국인·콜": -4, "외국인·풋": -3}, {"t": "0951", "외국인": 377, "기관계": 543, "개인": -932, "외국인·콜": -4, "외국인·풋": -3, "외국인·코스피": -2820, "외국인·코스닥": -1245}, {"t": "0952", "외국인": 387, "기관계": 522, "개인": -918, "외국인·콜": -4, "외국인·풋": -3, "외국인·코스피": -2866, "외국인·코스닥": -1205}, {"t": "0953", "외국인": 355, "기관계": 535, "개인": -908, "외국인·콜": -4, "외국인·풋": -2}, {"t": "0954", "외국인": 387, "기관계": 551, "개인": -976, "외국인·콜": -5, "외국인·풋": -2, "외국인·코스피": -2895, "외국인·코스닥": -1220}, {"t": "0955", "외국인": 359, "기관계": 702, "개인": -1101, "외국인·콜": -4, "외국인·풋": -2, "외국인·코스피": -2986, "외국인·코스닥": -1218}, {"t": "0956", "외국인": 436, "기관계": 698, "개인": -1178, "외국인·콜": -4, "외국인·풋": -1}, {"t": "0957", "외국인": 426, "기관계": 718, "개인": -1184, "외국인·콜": -3, "외국인·풋": -1, "외국인·코스피": -3027, "외국인·코스닥": -1211}, {"t": "0958", "외국인": 472, "기관계": 684, "개인": -1196, "외국인·콜": -4, "외국인·풋": -1, "외국인·코스피": -3108, "외국인·코스닥": -1238}, {"t": "0959", "외국인": 505, "기관계": 696, "개인": -1210, "외국인·콜": -4, "외국인·풋": 0}, {"t": "1000", "외국인": 492, "기관계": 716, "개인": -1212, "외국인·콜": -4, "외국인·풋": 0, "외국인·코스피": -3153, "외국인·코스닥": -1231}, {"t": "1001", "외국인": 260, "기관계": 1032, "개인": -1313, "외국인·콜": -4, "외국인·풋": 3, "외국인·코스피": -3463, "외국인·코스닥": -1325}, {"t": "1002", "외국인": 144, "기관계": 1240, "개인": -1397, "외국인·콜": -4, "외국인·풋": 4}, {"t": "1003", "외국인": 237, "기관계": 1206, "개인": -1457, "외국인·콜": -4, "외국인·풋": 4, "외국인·코스피": -3558, "외국인·코스닥": -1268}, {"t": "1004", "외국인": 205, "기관계": 1250, "개인": -1469, "외국인·콜": -4, "외국인·풋": 4, "외국인·코스피": -3568, "외국인·코스닥": -1244}, {"t": "1005", "외국인": 175, "기관계": 1261, "개인": -1453, "외국인·콜": -4, "외국인·풋": 5}, {"t": "1006", "외국인": -11, "기관계": 1413, "개인": -1415, "외국인·콜": -5, "외국인·풋": 5, "외국인·코스피": -3672, "외국인·코스닥": -1276}, {"t": "1007", "외국인": -106, "기관계": 1488, "개인": -1394, "외국인·콜": -6, "외국인·풋": 5, "외국인·코스피": -3790, "외국인·코스닥": -1267}, {"t": "1008", "외국인": -126, "기관계": 1514, "개인": -1394, "외국인·콜": -6, "외국인·풋": 6}, {"t": "1009", "외국인": -283, "기관계": 1536, "개인": -1269, "외국인·콜": -6, "외국인·풋": 6, "외국인·코스피": -3862, "외국인·코스닥": -1169}, {"t": "1010", "외국인": -277, "기관계": 1549, "개인": -1295, "외국인·콜": -5, "외국인·풋": 6, "외국인·코스피": -3933, "외국인·코스닥": -1178}, {"t": "1011", "외국인": -313, "기관계": 1581, "개인": -1293, "외국인·콜": -5, "외국인·풋": 6}, {"t": "1012", "외국인": -196, "기관계": 1630, "개인": -1459, "외국인·콜": -6, "외국인·풋": 6, "외국인·코스피": -3927, "외국인·코스닥": -1112}, {"t": "1013", "외국인": -141, "기관계": 1636, "개인": -1520, "외국인·콜": -6, "외국인·풋": 6, "외국인·코스피": -3975, "외국인·코스닥": -1090}, {"t": "1014", "외국인": -177, "기관계": 1650, "개인": -1496, "외국인·콜": -6, "외국인·풋": 6}, {"t": "1015", "외국인": -184, "기관계": 1686, "개인": -1512, "외국인·콜": -7, "외국인·풋": 5, "외국인·코스피": -4050, "외국인·코스닥": -1092}, {"t": "1016", "외국인": -159, "기관계": 1684, "개인": -1526, "외국인·콜": -7, "외국인·풋": 5, "외국인·코스피": -4080, "외국인·코스닥": -1021}, {"t": "1017", "외국인": -60, "기관계": 1668, "개인": -1613, "외국인·콜": -7, "외국인·풋": 4}, {"t": "1018", "외국인": -50, "기관계": 1668, "개인": -1623, "외국인·콜": -7, "외국인·풋": 4, "외국인·코스피": -4152, "외국인·코스닥": -1032}, {"t": "1019", "외국인": -24, "기관계": 1676, "개인": -1659, "외국인·콜": -7, "외국인·풋": 4, "외국인·코스피": -4178, "외국인·코스닥": -991}, {"t": "1020", "외국인": -10, "기관계": 1664, "개인": -1667, "외국인·콜": -7, "외국인·풋": 5}, {"t": "1021", "외국인": 60, "기관계": 1644, "개인": -1710, "외국인·콜": -7, "외국인·풋": 5, "외국인·코스피": -4201, "외국인·코스닥": -957}, {"t": "1022", "외국인": 34, "기관계": 1509, "개인": -1621, "외국인·콜": -8, "외국인·풋": 5, "외국인·코스피": -4225, "외국인·코스닥": -958}, {"t": "1023", "외국인": 42, "기관계": 1491, "개인": -1611, "외국인·콜": -9, "외국인·풋": 5}, {"t": "1024", "외국인": 34, "기관계": 1475, "개인": -1589, "외국인·콜": -9, "외국인·풋": 5, "외국인·코스피": -4269, "외국인·코스닥": -997}, {"t": "1025", "외국인": -46, "기관계": 1481, "개인": -1516, "외국인·콜": -9, "외국인·풋": 5, "외국인·코스피": -4315, "외국인·코스닥": -1003}, {"t": "1026", "외국인": -16, "기관계": 1467, "개인": -1530, "외국인·콜": -9, "외국인·풋": 5}, {"t": "1027", "외국인": -175, "기관계": 1454, "개인": -1407, "외국인·콜": -9, "외국인·풋": 5, "외국인·코스피": -4302, "외국인·코스닥": -999}, {"t": "1028", "외국인": -211, "기관계": 1424, "개인": -1353, "외국인·콜": -9, "외국인·풋": 5, "외국인·코스피": -4319, "외국인·코스닥": -984}, {"t": "1029", "외국인": -270, "기관계": 1479, "개인": -1351, "외국인·콜": -9, "외국인·풋": 5}, {"t": "1030", "외국인": -237, "기관계": 1489, "개인": -1391, "외국인·콜": -9, "외국인·풋": 5, "외국인·코스피": -4374, "외국인·코스닥": -976}, {"t": "1031", "외국인": -260, "기관계": 1487, "개인": -1381, "외국인·콜": -9, "외국인·풋": 5, "외국인·코스피": -4404, "외국인·코스닥": -973}, {"t": "1032", "외국인": -264, "기관계": 1481, "개인": -1367, "외국인·콜": -10, "외국인·풋": 5}, {"t": "1033", "외국인": -282, "기관계": 1485, "개인": -1343, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -4463, "외국인·코스닥": -1016}, {"t": "1034", "외국인": -288, "기관계": 1519, "개인": -1359, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -4532, "외국인·코스닥": -1001}, {"t": "1035", "외국인": -296, "기관계": 1505, "개인": -1333, "외국인·콜": -9, "외국인·풋": 4}, {"t": "1036", "외국인": -260, "기관계": 1477, "개인": -1339, "외국인·콜": -9, "외국인·풋": 4, "외국인·코스피": -4610, "외국인·코스닥": -984}, {"t": "1037", "외국인": -310, "기관계": 1457, "개인": -1268, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -4697, "외국인·코스닥": -979}, {"t": "1038", "외국인": -262, "기관계": 1426, "개인": -1284, "외국인·콜": -10, "외국인·풋": 4}, {"t": "1039", "외국인": -290, "기관계": 1467, "개인": -1297, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -4785, "외국인·코스닥": -948}, {"t": "1040", "외국인": -207, "기관계": 1406, "개인": -1321, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -4812, "외국인·코스닥": -955}, {"t": "1041", "외국인": -107, "기관계": 1326, "개인": -1341, "외국인·콜": -10, "외국인·풋": 4}, {"t": "1042", "외국인": -129, "기관계": 1342, "개인": -1331, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -4899, "외국인·코스닥": -967}, {"t": "1043", "외국인": 26, "기관계": 1344, "개인": -1490, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5010, "외국인·코스닥": -972}, {"t": "1044", "외국인": 48, "기관계": 1352, "개인": -1516, "외국인·콜": -10, "외국인·풋": 4}, {"t": "1045", "외국인": 92, "기관계": 1330, "개인": -1545, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5011, "외국인·코스닥": -969}, {"t": "1046", "외국인": 173, "기관계": 1277, "개인": -1569, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5078, "외국인·코스닥": -955}, {"t": "1047", "외국인": 46, "기관계": 1314, "개인": -1498, "외국인·콜": -10, "외국인·풋": 4}, {"t": "1048", "외국인": 13, "기관계": 1314, "개인": -1468, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5116, "외국인·코스닥": -956}, {"t": "1049", "외국인": -12, "기관계": 1318, "개인": -1450, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5146, "외국인·코스닥": -959}, {"t": "1050", "외국인": -18, "기관계": 1320, "개인": -1448, "외국인·콜": -10, "외국인·풋": 4}, {"t": "1051", "외국인": -52, "기관계": 1336, "개인": -1426, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5162, "외국인·코스닥": -940}, {"t": "1052", "외국인": -80, "기관계": 1334, "개인": -1397, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5182, "외국인·코스닥": -928}, {"t": "1053", "외국인": -191, "기관계": 1439, "개인": -1387, "외국인·콜": -11, "외국인·풋": 5}, {"t": "1054", "외국인": -125, "기관계": 1451, "개인": -1464, "외국인·콜": -11, "외국인·풋": 5, "외국인·코스피": -5210, "외국인·코스닥": -925}, {"t": "1055", "외국인": -173, "기관계": 1485, "개인": -1454, "외국인·콜": -11, "외국인·풋": 5, "외국인·코스피": -5236, "외국인·코스닥": -930}, {"t": "1056", "외국인": -171, "기관계": 1515, "개인": -1482, "외국인·콜": -11, "외국인·풋": 4}, {"t": "1057", "외국인": -157, "기관계": 1531, "개인": -1508, "외국인·콜": -11, "외국인·풋": 4, "외국인·코스피": -5268, "외국인·코스닥": -934}, {"t": "1058", "외국인": -205, "기관계": 1552, "개인": -1484, "외국인·콜": -11, "외국인·풋": 4, "외국인·코스피": -5320, "외국인·코스닥": -966}, {"t": "1059", "외국인": -177, "기관계": 1590, "개인": -1533, "외국인·콜": -11, "외국인·풋": 4}, {"t": "1100", "외국인": -161, "기관계": 1612, "개인": -1569, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5358, "외국인·코스닥": -968}, {"t": "1101", "외국인": -171, "기관계": 1645, "개인": -1589, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5383, "외국인·코스닥": -986}, {"t": "1102", "외국인": -240, "기관계": 1659, "개인": -1537, "외국인·콜": -10, "외국인·풋": 4}, {"t": "1103", "외국인": -197, "기관계": 1677, "개인": -1605, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5406, "외국인·코스닥": -1008}, {"t": "1104", "외국인": -163, "기관계": 1675, "개인": -1632, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5431, "외국인·코스닥": -1011}, {"t": "1105", "외국인": -177, "기관계": 1673, "개인": -1619, "외국인·콜": -10, "외국인·풋": 4}, {"t": "1106", "외국인": -177, "기관계": 1675, "개인": -1619, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5442, "외국인·코스닥": -1004}, {"t": "1107", "외국인": -167, "기관계": 1669, "개인": -1623, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5491, "외국인·코스닥": -1007}, {"t": "1108", "외국인": -224, "기관계": 1677, "개인": -1577, "외국인·콜": -10, "외국인·풋": 4}, {"t": "1109", "외국인": -230, "기관계": 1677, "개인": -1571, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -5511, "외국인·코스닥": -989}, {"t": "1110", "외국인": -224, "기관계": 1665, "개인": -1557, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -5525, "외국인·코스닥": -1010}, {"t": "1111", "외국인": -169, "기관계": 1683, "개인": -1621, "외국인·콜": -10, "외국인·풋": 5}, {"t": "1112", "외국인": -108, "기관계": 1695, "개인": -1694, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -5603, "외국인·코스닥": -1057}, {"t": "1113", "외국인": -96, "기관계": 1703, "개인": -1711, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -5618, "외국인·코스닥": -1065}, {"t": "1114", "외국인": -92, "기관계": 1697, "개인": -1706, "외국인·콜": -10, "외국인·풋": 5}, {"t": "1115", "외국인": -94, "기관계": 1748, "개인": -1755, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -5660, "외국인·코스닥": -1080}, {"t": "1116", "외국인": -86, "기관계": 1746, "개인": -1761, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -5670, "외국인·코스닥": -1096}, {"t": "1117", "외국인": -62, "기관계": 1746, "개인": -1777, "외국인·콜": -10, "외국인·풋": 5}, {"t": "1118", "외국인": -26, "기관계": 1758, "개인": -1807, "외국인·콜": -11, "외국인·풋": 5, "외국인·코스피": -5762, "외국인·코스닥": -1132}, {"t": "1119", "외국인": 69, "기관계": 1740, "개인": -1886, "외국인·콜": -11, "외국인·풋": 5, "외국인·코스피": -5804, "외국인·코스닥": -1148}, {"t": "1120", "외국인": 38, "기관계": 1742, "개인": -1854, "외국인·콜": -11, "외국인·풋": 5}, {"t": "1121", "외국인": -60, "기관계": 1804, "개인": -1818, "외국인·콜": -11, "외국인·풋": 5, "외국인·코스피": -6014, "외국인·코스닥": -1192}, {"t": "1122", "외국인": 30, "기관계": 1877, "개인": -1964, "외국인·콜": -11, "외국인·풋": 5, "외국인·코스피": -6091, "외국인·코스닥": -1216}, {"t": "1123", "외국인": 36, "기관계": 1882, "개인": -1994, "외국인·콜": -11, "외국인·풋": 5}, {"t": "1124", "외국인": 136, "기관계": 1819, "개인": -2033, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -6128, "외국인·코스닥": -1211}, {"t": "1125", "외국인": 178, "기관계": 1823, "개인": -2083, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -6137, "외국인·코스닥": -1209}, {"t": "1126", "외국인": 219, "기관계": 1825, "개인": -2110, "외국인·콜": -10, "외국인·풋": 5}, {"t": "1127", "외국인": 255, "기관계": 1851, "개인": -2179, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -6181, "외국인·코스닥": -1209}, {"t": "1128", "외국인": 231, "기관계": 1881, "개인": -2189, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -6180, "외국인·코스닥": -1219}, {"t": "1129", "외국인": 148, "기관계": 1926, "개인": -2158, "외국인·콜": -10, "외국인·풋": 5}, {"t": "1130", "외국인": 87, "기관계": 2003, "개인": -2173, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -6214, "외국인·코스닥": -1249}, {"t": "1131", "외국인": -142, "기관계": 2133, "개인": -2118, "외국인·콜": -11, "외국인·풋": 5, "외국인·코스피": -6330, "외국인·코스닥": -1270}, {"t": "1132", "외국인": -308, "기관계": 2243, "개인": -2081, "외국인·콜": -11, "외국인·풋": 6}, {"t": "1133", "외국인": -300, "기관계": 2271, "개인": -2118, "외국인·콜": -10, "외국인·풋": 6, "외국인·코스피": -6433, "외국인·코스닥": -1276}, {"t": "1134", "외국인": -300, "기관계": 2282, "개인": -2130, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -6476, "외국인·코스닥": -1274}, {"t": "1135", "외국인": -221, "기관계": 2219, "개인": -2142, "외국인·콜": -10, "외국인·풋": 6}, {"t": "1136", "외국인": -176, "기관계": 2174, "개인": -2136, "외국인·콜": -10, "외국인·풋": 6, "외국인·코스피": -6478, "외국인·코스닥": -1278}, {"t": "1137", "외국인": -227, "기관계": 2172, "개인": -2083, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -6469, "외국인·코스닥": -1282}, {"t": "1138", "외국인": -140, "기관계": 2170, "개인": -2166, "외국인·콜": -11, "외국인·풋": 6}, {"t": "1139", "외국인": -116, "기관계": 2168, "개인": -2187, "외국인·콜": -12, "외국인·풋": 6, "외국인·코스피": -6501, "외국인·코스닥": -1275}, {"t": "1140", "외국인": -71, "기관계": 2168, "개인": -2231, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -6515, "외국인·코스닥": -1279}, {"t": "1141", "외국인": -92, "기관계": 2144, "개인": -2189, "외국인·콜": -11, "외국인·풋": 6}, {"t": "1142", "외국인": -100, "기관계": 2142, "개인": -2179, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -6530, "외국인·코스닥": -1268}, {"t": "1143", "외국인": -130, "기관계": 2116, "개인": -2132, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -6573, "외국인·코스닥": -1272}, {"t": "1144", "외국인": -140, "기관계": 2112, "개인": -2118, "외국인·콜": -11, "외국인·풋": 6}, {"t": "1145", "외국인": -160, "기관계": 2114, "개인": -2100, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -6560, "외국인·코스닥": -1270}, {"t": "1146", "외국인": -158, "기관계": 2109, "개인": -2096, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -6596, "외국인·코스닥": -1275}, {"t": "1147", "외국인": -174, "기관계": 2109, "개인": -2081, "외국인·콜": -11, "외국인·풋": 6}, {"t": "1148", "외국인": -189, "기관계": 2126, "개인": -2083, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -6600, "외국인·코스닥": -1280}, {"t": "1149", "외국인": -209, "기관계": 2136, "개인": -2073, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -6620, "외국인·코스닥": -1287}, {"t": "1150", "외국인": -237, "기관계": 2152, "개인": -2063, "외국인·콜": -12, "외국인·풋": 6}, {"t": "1151", "외국인": -296, "기관계": 2160, "개인": -2011, "외국인·콜": -12, "외국인·풋": 6, "외국인·코스피": -6661, "외국인·코스닥": -1311}, {"t": "1152", "외국인": -296, "기관계": 2158, "개인": -2013, "외국인·콜": -12, "외국인·풋": 6, "외국인·코스피": -6702, "외국인·코스닥": -1321}, {"t": "1153", "외국인": -320, "기관계": 2154, "개인": -2000, "외국인·콜": -12, "외국인·풋": 7}, {"t": "1154", "외국인": -282, "기관계": 2154, "개인": -2037, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -6724, "외국인·코스닥": -1329}, {"t": "1155", "외국인": -326, "기관계": 2152, "개인": -1992, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -6733, "외국인·코스닥": -1336}, {"t": "1156", "외국인": -298, "기관계": 2116, "개인": -1984, "외국인·콜": -12, "외국인·풋": 7}, {"t": "1157", "외국인": -288, "기관계": 2124, "개인": -2002, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -6770, "외국인·코스닥": -1338}, {"t": "1158", "외국인": -306, "기관계": 2114, "개인": -1974, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -6777, "외국인·코스닥": -1346}, {"t": "1159", "외국인": -251, "기관계": 2097, "개인": -2009, "외국인·콜": -12, "외국인·풋": 7}, {"t": "1200", "외국인": -338, "기관계": 2101, "개인": -1930, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -6791, "외국인·코스닥": -1350}, {"t": "1201", "외국인": -346, "기관계": 2108, "개인": -1934, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -6814, "외국인·코스닥": -1374}, {"t": "1202", "외국인": -353, "기관계": 2103, "개인": -1922, "외국인·콜": -12, "외국인·풋": 7}, {"t": "1203", "외국인": -371, "기관계": 2136, "개인": -1936, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -6834, "외국인·코스닥": -1403}, {"t": "1204", "외국인": -338, "기관계": 2150, "개인": -1984, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -6887, "외국인·코스닥": -1451}, {"t": "1205", "외국인": -351, "기관계": 2146, "개인": -1970, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1206", "외국인": -377, "기관계": 2168, "개인": -1956, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -6930, "외국인·코스닥": -1478}, {"t": "1207", "외국인": -385, "기관계": 2170, "개인": -1952, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -6955, "외국인·코스닥": -1483}, {"t": "1208", "외국인": -375, "기관계": 2182, "개인": -1964, "외국인·콜": -12, "외국인·풋": 7}, {"t": "1209", "외국인": -369, "기관계": 2197, "개인": -1986, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -6982, "외국인·코스닥": -1485}, {"t": "1210", "외국인": -361, "기관계": 2197, "개인": -1993, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7005, "외국인·코스닥": -1485}, {"t": "1211", "외국인": -422, "기관계": 2245, "개인": -1980, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1212", "외국인": -440, "기관계": 2247, "개인": -1966, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7015, "외국인·코스닥": -1484}, {"t": "1213", "외국인": -482, "기관계": 2237, "개인": -1915, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -6995, "외국인·코스닥": -1490}, {"t": "1214", "외국인": -448, "기관계": 2201, "개인": -1911, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1215", "외국인": -509, "기관계": 2197, "개인": -1847, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7016, "외국인·코스닥": -1494}, {"t": "1216", "외국인": -517, "기관계": 2203, "개인": -1849, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7063, "외국인·코스닥": -1492}, {"t": "1217", "외국인": -576, "기관계": 2205, "개인": -1792, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1218", "외국인": -648, "기관계": 2243, "개인": -1759, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7089, "외국인·코스닥": -1496}, {"t": "1219", "외국인": -634, "기관계": 2193, "개인": -1723, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7131, "외국인·코스닥": -1490}, {"t": "1220", "외국인": -630, "기관계": 2179, "개인": -1713, "외국인·콜": -12, "외국인·풋": 8}, {"t": "1221", "외국인": -620, "기관계": 2166, "개인": -1705, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -7145, "외국인·코스닥": -1505}, {"t": "1222", "외국인": -551, "기관계": 2100, "개인": -1709, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -7212, "외국인·코스닥": -1508}, {"t": "1223", "외국인": -489, "기관계": 2057, "개인": -1725, "외국인·콜": -12, "외국인·풋": 7}, {"t": "1224", "외국인": -505, "기관계": 2025, "개인": -1678, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7235, "외국인·코스닥": -1504}, {"t": "1225", "외국인": -483, "기관계": 2027, "개인": -1701, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7261, "외국인·코스닥": -1509}, {"t": "1226", "외국인": -481, "기관계": 2025, "개인": -1705, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1227", "외국인": -487, "기관계": 2037, "개인": -1711, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7268, "외국인·코스닥": -1508}, {"t": "1228", "외국인": -458, "기관계": 2005, "개인": -1709, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7316, "외국인·코스닥": -1516}, {"t": "1229", "외국인": -452, "기관계": 2009, "개인": -1719, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1230", "외국인": -448, "기관계": 2015, "개인": -1729, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7351, "외국인·코스닥": -1511}, {"t": "1231", "외국인": -616, "기관계": 2025, "개인": -1567, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7367, "외국인·코스닥": -1498}, {"t": "1232", "외국인": -634, "기관계": 2031, "개인": -1557, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1233", "외국인": -681, "기관계": 2037, "개인": -1519, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7390, "외국인·코스닥": -1499}, {"t": "1234", "외국인": -658, "기관계": 2019, "개인": -1525, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7415, "외국인·코스닥": -1506}, {"t": "1235", "외국인": -691, "기관계": 2017, "개인": -1487, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1236", "외국인": -644, "기관계": 1994, "개인": -1509, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7422, "외국인·코스닥": -1503}, {"t": "1237", "외국인": -677, "기관계": 1990, "개인": -1472, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7448, "외국인·코스닥": -1492}, {"t": "1238", "외국인": -679, "기관계": 1990, "개인": -1470, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1239", "외국인": -707, "기관계": 1990, "개인": -1448, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7514, "외국인·코스닥": -1480}, {"t": "1240", "외국인": -756, "기관계": 1998, "개인": -1410, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7598, "외국인·코스닥": -1476}, {"t": "1241", "외국인": -764, "기관계": 2007, "개인": -1408, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1242", "외국인": -758, "기관계": 2005, "개인": -1412, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7663, "외국인·코스닥": -1467}, {"t": "1243", "외국인": -851, "기관계": 2023, "개인": -1339, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7696, "외국인·코스닥": -1491}, {"t": "1244", "외국인": -946, "기관계": 2106, "개인": -1335, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1245", "외국인": -964, "기관계": 2118, "개인": -1330, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -7703, "외국인·코스닥": -1495}, {"t": "1246", "외국인": -942, "기관계": 2110, "개인": -1341, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -7767, "외국인·코스닥": -1466}, {"t": "1247", "외국인": -956, "기관계": 2122, "개인": -1339, "외국인·콜": -12, "외국인·풋": 7}, {"t": "1248", "외국인": -950, "기관계": 2114, "개인": -1335, "외국인·콜": -12, "외국인·풋": 6, "외국인·코스피": -7859, "외국인·코스닥": -1473}, {"t": "1249", "외국인": -936, "기관계": 2112, "개인": -1347, "외국인·콜": -12, "외국인·풋": 6, "외국인·코스피": -7935, "외국인·코스닥": -1482}, {"t": "1250", "외국인": -901, "기관계": 2122, "개인": -1399, "외국인·콜": -12, "외국인·풋": 6}, {"t": "1251", "외국인": -926, "기관계": 2142, "개인": -1399, "외국인·콜": -12, "외국인·풋": 6, "외국인·코스피": -7962, "외국인·코스닥": -1491}, {"t": "1252", "외국인": -962, "기관계": 2153, "개인": -1379, "외국인·콜": -12, "외국인·풋": 6, "외국인·코스피": -7983, "외국인·코스닥": -1495}, {"t": "1253", "외국인": -964, "기관계": 2159, "개인": -1381, "외국인·콜": -12, "외국인·풋": 6}, {"t": "1254", "외국인": -1039, "기관계": 2203, "개인": -1351, "외국인·콜": -12, "외국인·풋": 7, "외국인·코스피": -7996, "외국인·코스닥": -1523}, {"t": "1255", "외국인": -1058, "기관계": 2278, "개인": -1406, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -8087, "외국인·코스닥": -1541}, {"t": "1256", "외국인": -1098, "기관계": 2297, "개인": -1387, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1257", "외국인": -1121, "기관계": 2313, "개인": -1379, "외국인·콜": -13, "외국인·풋": 7, "외국인·코스피": -8109, "외국인·코스닥": -1537}, {"t": "1258", "외국인": -1106, "기관계": 2313, "개인": -1395, "외국인·콜": -13, "외국인·풋": 6, "외국인·코스피": -8146, "외국인·코스닥": -1535}, {"t": "1259", "외국인": -1119, "기관계": 2341, "개인": -1410, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1300", "외국인": -1182, "기관계": 2400, "개인": -1403, "외국인·콜": -13, "외국인·풋": 6, "외국인·코스피": -8169, "외국인·코스닥": -1548}, {"t": "1301", "외국인": -1090, "기관계": 2451, "개인": -1550, "외국인·콜": -13, "외국인·풋": 6, "외국인·코스피": -8233, "외국인·코스닥": -1566}, {"t": "1302", "외국인": -1100, "기관계": 2486, "개인": -1578, "외국인·콜": -13, "외국인·풋": 6}, {"t": "1303", "외국인": -1121, "기관계": 2516, "개인": -1587, "외국인·콜": -13, "외국인·풋": 6, "외국인·코스피": -8294, "외국인·코스닥": -1571}, {"t": "1304", "외국인": -1100, "기관계": 2534, "개인": -1619, "외국인·콜": -13, "외국인·풋": 6, "외국인·코스피": -8362, "외국인·코스닥": -1573}, {"t": "1305", "외국인": -1088, "기관계": 2549, "개인": -1647, "외국인·콜": -13, "외국인·풋": 5}, {"t": "1306", "외국인": -1153, "기관계": 2567, "개인": -1597, "외국인·콜": -13, "외국인·풋": 6, "외국인·코스피": -8423, "외국인·코스닥": -1615}, {"t": "1307", "외국인": -1208, "기관계": 2628, "개인": -1605, "외국인·콜": -13, "외국인·풋": 6, "외국인·코스피": -8498, "외국인·코스닥": -1639}, {"t": "1308", "외국인": -1220, "기관계": 2638, "개인": -1603, "외국인·콜": -12, "외국인·풋": 6}, {"t": "1309", "외국인": -1249, "기관계": 2669, "개인": -1605, "외국인·콜": -12, "외국인·풋": 6, "외국인·코스피": -8496, "외국인·코스닥": -1652}, {"t": "1310", "외국인": -1204, "기관계": 2628, "개인": -1609, "외국인·콜": 0, "외국인·풋": 6, "외국인·코스피": -8518, "외국인·코스닥": -1651}, {"t": "1311", "외국인": -1176, "기관계": 2571, "개인": -1591, "외국인·콜": -12, "외국인·풋": 6}, {"t": "1312", "외국인": -1225, "기관계": 2561, "개인": -1529, "외국인·콜": -13, "외국인·풋": 6, "외국인·코스피": -8554, "외국인·코스닥": -1652}, {"t": "1313", "외국인": -1210, "기관계": 2606, "개인": -1591, "외국인·콜": -13, "외국인·풋": 6, "외국인·코스피": -8588, "외국인·코스닥": -1660}, {"t": "1314", "외국인": -1294, "기관계": 2659, "개인": -1550, "외국인·콜": -13, "외국인·풋": 7}, {"t": "1315", "외국인": -1298, "기관계": 2673, "개인": -1560, "외국인·콜": -12, "외국인·풋": 8, "외국인·코스피": -8719, "외국인·코스닥": -1655}, {"t": "1316", "외국인": -1677, "기관계": 3036, "개인": -1542, "외국인·콜": -12, "외국인·풋": 9, "외국인·코스피": -8756, "외국인·코스닥": -1657}, {"t": "1317", "외국인": -1897, "기관계": 3150, "개인": -1432, "외국인·콜": -11, "외국인·풋": 9}, {"t": "1318", "외국인": -2011, "기관계": 3217, "개인": -1389, "외국인·콜": -10, "외국인·풋": 7, "외국인·코스피": -8826, "외국인·코스닥": -1683}, {"t": "1319", "외국인": -2285, "기관계": 3354, "개인": -1256, "외국인·콜": -11, "외국인·풋": 8, "외국인·코스피": -8978, "외국인·코스닥": -1729}, {"t": "1320", "외국인": -2344, "기관계": 3407, "개인": -1244, "외국인·콜": -10, "외국인·풋": 8}, {"t": "1321", "외국인": -2360, "기관계": 3452, "개인": -1274, "외국인·콜": -10, "외국인·풋": 7, "외국인·코스피": -9061, "외국인·코스닥": -1725}, {"t": "1322", "외국인": -2377, "기관계": 3454, "개인": -1278, "외국인·콜": -2, "외국인·풋": 7, "외국인·코스피": -9065, "외국인·코스닥": -1725}, {"t": "1323", "외국인": -2312, "기관계": 3458, "개인": -1334, "외국인·콜": -9, "외국인·풋": 7}, {"t": "1324", "외국인": -2204, "기관계": 3424, "개인": -1401, "외국인·콜": -9, "외국인·풋": 7, "외국인·코스피": -9084, "외국인·코스닥": -1727}, {"t": "1325", "외국인": -2140, "기관계": 3377, "개인": -1419, "외국인·콜": -9, "외국인·풋": 7, "외국인·코스피": -9103, "외국인·코스닥": -1735}, {"t": "1326", "외국인": -2096, "기관계": 3350, "개인": -1417, "외국인·콜": -9, "외국인·풋": 7}, {"t": "1327", "외국인": -2071, "기관계": 3287, "개인": -1382, "외국인·콜": -10, "외국인·풋": 6, "외국인·코스피": -9149, "외국인·코스닥": -1728}, {"t": "1328", "외국인": -2094, "기관계": 3328, "개인": -1401, "외국인·콜": -9, "외국인·풋": 6, "외국인·코스피": -9180, "외국인·코스닥": -1756}, {"t": "1329", "외국인": -2085, "기관계": 3324, "개인": -1407, "외국인·콜": -10, "외국인·풋": 5}, {"t": "1330", "외국인": -2120, "기관계": 3369, "개인": -1421, "외국인·콜": -10, "외국인·풋": 6, "외국인·코스피": -9201, "외국인·코스닥": -1787}, {"t": "1331", "외국인": -2108, "기관계": 3350, "개인": -1413, "외국인·콜": -10, "외국인·풋": 7, "외국인·코스피": -9279, "외국인·코스닥": -1797}, {"t": "1332", "외국인": -2106, "기관계": 3342, "개인": -1405, "외국인·콜": -10, "외국인·풋": 7}, {"t": "1333", "외국인": -2069, "기관계": 3324, "개인": -1425, "외국인·콜": -10, "외국인·풋": 7, "외국인·코스피": -9295, "외국인·코스닥": -1796}, {"t": "1334", "외국인": -2081, "기관계": 3334, "개인": -1429, "외국인·콜": -10, "외국인·풋": 7, "외국인·코스피": -9309, "외국인·코스닥": -1784}, {"t": "1335", "외국인": -2071, "기관계": 3314, "개인": -1415, "외국인·콜": -10, "외국인·풋": 7}, {"t": "1336", "외국인": -2049, "기관계": 3326, "개인": -1454, "외국인·콜": -10, "외국인·풋": 6, "외국인·코스피": -9349, "외국인·코스닥": -1774}, {"t": "1337", "외국인": -2053, "기관계": 3338, "개인": -1460, "외국인·콜": -10, "외국인·풋": 6, "외국인·코스피": -9372, "외국인·코스닥": -1773}, {"t": "1338", "외국인": -2114, "기관계": 3332, "개인": -1393, "외국인·콜": -10, "외국인·풋": 7}, {"t": "1339", "외국인": -2259, "기관계": 3305, "개인": -1219, "외국인·콜": -10, "외국인·풋": 7, "외국인·코스피": -9390, "외국인·코스닥": -1774}, {"t": "1340", "외국인": -2363, "기관계": 3275, "개인": -1087, "외국인·콜": -10, "외국인·풋": 7, "외국인·코스피": -9402, "외국인·코스닥": -1772}, {"t": "1341", "외국인": -2428, "기관계": 3295, "개인": -1044, "외국인·콜": -10, "외국인·풋": 7}, {"t": "1342", "외국인": -2377, "기관계": 3220, "개인": -1019, "외국인·콜": -10, "외국인·풋": 6, "외국인·코스피": -9421, "외국인·코스닥": -1773}, {"t": "1343", "외국인": -2353, "기관계": 3199, "개인": -1022, "외국인·콜": -10, "외국인·풋": 6, "외국인·코스피": -9380, "외국인·코스닥": -1751}, {"t": "1344", "외국인": -2676, "기관계": 3299, "개인": -800, "외국인·콜": -10, "외국인·풋": 6}, {"t": "1345", "외국인": -2721, "기관계": 3293, "개인": -749, "외국인·콜": -10, "외국인·풋": 6, "외국인·코스피": -9352, "외국인·코스닥": -1749}, {"t": "1346", "외국인": -2719, "기관계": 3305, "개인": -759, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -9389, "외국인·코스닥": -1749}, {"t": "1347", "외국인": -2772, "기관계": 3295, "개인": -692}, {"t": "1348", "외국인": -2796, "기관계": 3348, "개인": -714, "외국인·콜": -9, "외국인·풋": 7, "외국인·코스피": -9408, "외국인·코스닥": -1753}, {"t": "1349", "외국인": -2843, "기관계": 3336, "개인": -655, "외국인·콜": -9, "외국인·풋": 7, "외국인·코스피": -9423, "외국인·코스닥": -1749}, {"t": "1350", "외국인": -2821, "기관계": 3285, "개인": -625, "외국인·콜": -9, "외국인·풋": 7}, {"t": "1351", "외국인": -2776, "기관계": 3230, "개인": -608, "외국인·콜": -9, "외국인·풋": 7, "외국인·코스피": -9498, "외국인·코스닥": -1743}, {"t": "1352", "외국인": -2733, "기관계": 3171, "개인": -592, "외국인·콜": -9, "외국인·풋": 7, "외국인·코스피": -9538, "외국인·코스닥": -1725}, {"t": "1353", "외국인": -2943, "기관계": 3204, "개인": -417, "외국인·콜": -10, "외국인·풋": 8}, {"t": "1354", "외국인": -2963, "기관계": 3285, "개인": -482, "외국인·콜": -10, "외국인·풋": 7, "외국인·코스피": -9575, "외국인·코스닥": -1723}, {"t": "1355", "외국인": -2957, "기관계": 3283, "개인": -484, "외국인·콜": -10, "외국인·풋": 7, "외국인·코스피": -9580, "외국인·코스닥": -1720}, {"t": "1356", "외국인": -2892, "기관계": 3220, "개인": -478, "외국인·콜": -9, "외국인·풋": 7}, {"t": "1357", "외국인": -2945, "기관계": 3222, "개인": -422, "외국인·콜": -10, "외국인·풋": 7, "외국인·코스피": -9640, "외국인·코스닥": -1705}, {"t": "1358", "외국인": -2943, "기관계": 3195, "개인": -397, "외국인·콜": -10, "외국인·풋": 7, "외국인·코스피": -9690, "외국인·코스닥": -1695}, {"t": "1359", "외국인": -2941, "기관계": 3171, "개인": -373, "외국인·콜": -10, "외국인·풋": 7}, {"t": "1400", "외국인": -2953, "기관계": 3208, "개인": -411, "외국인·콜": -10, "외국인·풋": 7, "외국인·코스피": -9753, "외국인·코스닥": -1711}, {"t": "1401", "외국인": -3063, "기관계": 3228, "개인": -334, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -9813, "외국인·코스닥": -1747}, {"t": "1402", "외국인": -3054, "기관계": 3250, "개인": -365, "외국인·콜": -10, "외국인·풋": 6}, {"t": "1403", "외국인": -2983, "기관계": 3246, "개인": -413, "외국인·콜": -10, "외국인·풋": 6, "외국인·코스피": -9956, "외국인·코스닥": -1751}, {"t": "1404", "외국인": -3010, "기관계": 3250, "개인": -397, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -10039, "외국인·코스닥": -1761}, {"t": "1405", "외국인": -2963, "기관계": 3242, "개인": -436, "외국인·콜": -11, "외국인·풋": 7}, {"t": "1406", "외국인": -2926, "기관계": 3285, "개인": -509, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -10213, "외국인·코스닥": -1771}, {"t": "1407", "외국인": -2828, "기관계": 3310, "개인": -636, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -10263, "외국인·코스닥": -1783}, {"t": "1408", "외국인": -2769, "기관계": 3322, "개인": -705, "외국인·콜": -11, "외국인·풋": 6}, {"t": "1409", "외국인": -2759, "기관계": 3330, "개인": -723, "외국인·콜": -11, "외국인·풋": 6, "외국인·코스피": -10315, "외국인·코스닥": -1785}, {"t": "1410", "외국인": -2741, "기관계": 3358, "개인": -768, "외국인·콜": -11, "외국인·풋": 5, "외국인·코스피": -10448, "외국인·코스닥": -1795}, {"t": "1411", "외국인": -2777, "기관계": 3391, "개인": -762, "외국인·콜": -11, "외국인·풋": 5}, {"t": "1412", "외국인": -2779, "기관계": 3401, "개인": -768, "외국인·콜": -11, "외국인·풋": 5, "외국인·코스피": -10491, "외국인·코스닥": -1796}, {"t": "1413", "외국인": -2788, "기관계": 3407, "개인": -764, "외국인·콜": -11, "외국인·풋": 5, "외국인·코스피": -10556, "외국인·코스닥": -1800}, {"t": "1414", "외국인": -2810, "기관계": 3422, "개인": -768, "외국인·콜": -10, "외국인·풋": 5}, {"t": "1415", "외국인": -2841, "기관계": 3440, "개인": -758, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -10582, "외국인·코스닥": -1800}, {"t": "1416", "외국인": -2841, "기관계": 3438, "개인": -756, "외국인·콜": -11, "외국인·풋": 5, "외국인·코스피": -10686, "외국인·코스닥": -1807}, {"t": "1417", "외국인": -2906, "기관계": 3517, "개인": -770, "외국인·콜": -11, "외국인·풋": 5}, {"t": "1418", "외국인": -2914, "기관계": 3526, "개인": -768, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -10701, "외국인·코스닥": -1818}, {"t": "1419", "외국인": -2924, "기관계": 3526, "개인": -758, "외국인·콜": -10, "외국인·풋": 5, "외국인·코스피": -10766, "외국인·코스닥": -1810}, {"t": "1420", "외국인": -2983, "기관계": 3556, "개인": -737, "외국인·콜": -10, "외국인·풋": 5}, {"t": "1421", "외국인": -2965, "기관계": 3568, "개인": -766, "외국인·코스피": -10787, "외국인·코스닥": -1806}, {"t": "1422", "외국인": -2949, "기관계": 3581, "개인": -793, "외국인·콜": -10, "외국인·풋": 4, "외국인·코스피": -10869, "외국인·코스닥": -1791}, {"t": "1423", "외국인": -2953, "기관계": 3560, "개인": -772, "외국인·콜": -9, "외국인·풋": 4}, {"t": "1424", "외국인": -2893, "기관계": 3562, "개인": -835, "외국인·콜": -9, "외국인·풋": 4, "외국인·코스피": -10941, "외국인·코스닥": -1824}, {"t": "1425", "외국인": -2904, "기관계": 3577, "개인": -850, "외국인·콜": -8, "외국인·풋": 4, "외국인·코스피": -11010, "외국인·코스닥": -1818}, {"t": "1426", "외국인": -2893, "기관계": 3595, "개인": -880, "외국인·콜": -8, "외국인·풋": 4}, {"t": "1427", "외국인": -2826, "기관계": 3609, "개인": -960, "외국인·콜": -8, "외국인·풋": 4, "외국인·코스피": -11098, "외국인·코스닥": -1810}, {"t": "1428", "외국인": -2587, "기관계": 3636, "개인": -1227, "외국인·코스피": -11192, "외국인·코스닥": -1823}, {"t": "1429", "외국인": -2569, "기관계": 3695, "개인": -1303, "외국인·콜": -8, "외국인·풋": 5}, {"t": "1430", "외국인": -2600, "기관계": 3726, "개인": -1305, "외국인·콜": -7, "외국인·풋": 6, "외국인·코스피": -11214, "외국인·코스닥": -1825}, {"t": "1431", "외국인": -2622, "기관계": 3830, "개인": -1391, "외국인·콜": -7, "외국인·풋": 6, "외국인·코스피": -11292, "외국인·코스닥": -1845}, {"t": "1432", "외국인": -2642, "기관계": 3830, "개인": -1378, "외국인·콜": -7, "외국인·풋": 6}, {"t": "1433", "외국인": -2628, "기관계": 3813, "개인": -1376, "외국인·콜": -7, "외국인·풋": 6, "외국인·코스피": -11302, "외국인·코스닥": -1847}, {"t": "1434", "외국인": -2593, "기관계": 3793, "개인": -1389, "외국인·콜": -7, "외국인·풋": 6, "외국인·코스피": -11325, "외국인·코스닥": -1854}, {"t": "1435", "외국인": -2675, "기관계": 3850, "개인": -1364, "외국인·콜": -7, "외국인·풋": 6}, {"t": "1436", "외국인": -2763, "기관계": 3940, "개인": -1368, "외국인·콜": -7, "외국인·풋": 6, "외국인·코스피": -11366, "외국인·코스닥": -1874}, {"t": "1437", "외국인": -2796, "기관계": 3969, "개인": -1362, "외국인·콜": -7, "외국인·풋": 6, "외국인·코스피": -11418, "외국인·코스닥": -1878}, {"t": "1438", "외국인": -2806, "기관계": 3957, "개인": -1340, "외국인·콜": -6, "외국인·풋": 6}, {"t": "1439", "외국인": -2880, "기관계": 3961, "개인": -1272, "외국인·콜": -6, "외국인·풋": 6, "외국인·코스피": -11456, "외국인·코스닥": -1872}, {"t": "1440", "외국인": -3037, "기관계": 4022, "개인": -1170, "외국인·콜": -6, "외국인·풋": 6, "외국인·코스피": -11439, "외국인·코스닥": -1845}, {"t": "1441", "외국인": -3050, "기관계": 3987, "개인": -1119, "외국인·콜": -6, "외국인·풋": 6}, {"t": "1442", "외국인": -3039, "기관계": 3969, "개인": -1108, "외국인·콜": -6, "외국인·풋": 6, "외국인·코스피": -11448, "외국인·코스닥": -1817}, {"t": "1443", "외국인": -3027, "기관계": 3949, "개인": -1106, "외국인·콜": -6, "외국인·풋": 6, "외국인·코스피": -11455, "외국인·코스닥": -1806}, {"t": "1444", "외국인": -2901, "기관계": 3881, "개인": -1166, "외국인·콜": -6, "외국인·풋": 6}, {"t": "1445", "외국인": -2962, "기관계": 3887, "개인": -1112, "외국인·콜": -6, "외국인·풋": 6, "외국인·코스피": -11472, "외국인·코스닥": -1817}, {"t": "1446", "외국인": -3029, "기관계": 3902, "개인": -1065, "외국인·콜": -6, "외국인·풋": 6, "외국인·코스피": -11521, "외국인·코스닥": -1817}, {"t": "1447", "외국인": -3017, "기관계": 3902, "개인": -1074, "외국인·콜": -6, "외국인·풋": 5}, {"t": "1448", "외국인": -3015, "기관계": 3892, "개인": -1063, "외국인·콜": -6, "외국인·풋": 5, "외국인·코스피": -11550, "외국인·코스닥": -1811}, {"t": "1449", "외국인": -3048, "기관계": 3893, "개인": -1029, "외국인·콜": -6, "외국인·풋": 5, "외국인·코스피": -11570, "외국인·코스닥": -1799}, {"t": "1450", "외국인": -3056, "기관계": 3865, "개인": -992, "외국인·콜": -6, "외국인·풋": 5}, {"t": "1451", "외국인": -3144, "기관계": 3853, "개인": -890, "외국인·콜": -6, "외국인·풋": 5, "외국인·코스피": -11642, "외국인·코스닥": -1802}, {"t": "1452", "외국인": -3217, "기관계": 3840, "개인": -804, "외국인·콜": -6, "외국인·풋": 4, "외국인·코스피": -11700, "외국인·코스닥": -1793}, {"t": "1453", "외국인": -3144, "기관계": 3795, "개인": -831, "외국인·콜": -6, "외국인·풋": 4}, {"t": "1454", "외국인": -3185, "기관계": 3769, "개인": -763, "외국인·콜": -6, "외국인·풋": 4, "외국인·코스피": -11725, "외국인·코스닥": -1776}, {"t": "1455", "외국인": -3107, "기관계": 3704, "개인": -775, "외국인·콜": -6, "외국인·풋": 4, "외국인·코스피": -11776, "외국인·코스닥": -1761}, {"t": "1456", "외국인": -2968, "기관계": 3610, "개인": -820, "외국인·콜": -5, "외국인·풋": 4}, {"t": "1457", "외국인": -2962, "기관계": 3606, "개인": -820, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -11842, "외국인·코스닥": -1733}, {"t": "1458", "외국인": -2958, "기관계": 3606, "개인": -830, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -11862, "외국인·코스닥": -1726}, {"t": "1459", "외국인": -2966, "기관계": 3585, "개인": -808, "외국인·콜": -5, "외국인·풋": 4}, {"t": "1500", "외국인": -2946, "기관계": 3540, "개인": -782, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -11914, "외국인·코스닥": -1703}, {"t": "1501", "외국인": -2962, "기관계": 3526, "개인": -749, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -11951, "외국인·코스닥": -1694}, {"t": "1502", "외국인": -3009, "기관계": 3530, "개인": -706, "외국인·콜": -5, "외국인·풋": 4}, {"t": "1503", "외국인": -3060, "기관계": 3577, "개인": -702, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -11963, "외국인·코스닥": -1681}, {"t": "1504", "외국인": -3083, "기관계": 3602, "개인": -708, "외국인·콜": -6, "외국인·풋": 4, "외국인·코스피": -11936, "외국인·코스닥": -1713}, {"t": "1505", "외국인": -3076, "기관계": 3600, "개인": -696, "외국인·콜": -5, "외국인·풋": 4}, {"t": "1506", "외국인": -3066, "기관계": 3573, "개인": -671, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -11955, "외국인·코스닥": -1702}, {"t": "1507", "외국인": -3048, "기관계": 3542, "개인": -653, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -11988, "외국인·코스닥": -1693}, {"t": "1508", "외국인": -3099, "기관계": 3553, "개인": -618, "외국인·콜": -5, "외국인·풋": 4}, {"t": "1509", "외국인": -3072, "기관계": 3506, "개인": -598, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -12007, "외국인·코스닥": -1688}, {"t": "1510", "외국인": -2968, "기관계": 3414, "개인": -608, "외국인·콜": -4, "외국인·풋": 4, "외국인·코스피": -12030, "외국인·코스닥": -1636}, {"t": "1511", "외국인": -2842, "기관계": 3314, "개인": -632, "외국인·콜": -4, "외국인·풋": 4}, {"t": "1512", "외국인": -2833, "기관계": 3283, "개인": -610, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -12099, "외국인·코스닥": -1641}, {"t": "1513", "외국인": -2799, "기관계": 3254, "개인": -612, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -12167, "외국인·코스닥": -1638}, {"t": "1514", "외국인": -2778, "기관계": 3220, "개인": -600, "외국인·콜": -5, "외국인·풋": 4}, {"t": "1515", "외국인": -2790, "기관계": 3181, "개인": -585, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -12201, "외국인·코스닥": -1631}, {"t": "1516", "외국인": -2705, "기관계": 3048, "개인": -540, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -12222, "외국인·코스닥": -1591}, {"t": "1517", "외국인": -2609, "기관계": 3005, "개인": -587, "외국인·콜": -5, "외국인·풋": 4}, {"t": "1518", "외국인": -2515, "기관계": 2958, "개인": -632, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -12187, "외국인·코스닥": -1618}, {"t": "1519", "외국인": -2513, "기관계": 2958, "개인": -634, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -12186, "외국인·코스닥": -1630}, {"t": "1520", "외국인": -2574, "기관계": 3013, "개인": -634, "외국인·콜": -5, "외국인·풋": 4}, {"t": "1521", "외국인": -2529, "기관계": 2985, "개인": -653, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -12185, "외국인·코스닥": -1646}, {"t": "1522", "외국인": -2466, "기관계": 2962, "개인": -671, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -12185, "외국인·코스닥": -1646}, {"t": "1523", "외국인": -2392, "기관계": 2948, "개인": -714, "외국인·콜": -4, "외국인·풋": 4}, {"t": "1524", "외국인": -2356, "기관계": 2972, "개인": -773, "외국인·콜": -4, "외국인·풋": 4, "외국인·코스피": -12185, "외국인·코스닥": -1646}, {"t": "1525", "외국인": -2302, "기관계": 2946, "개인": -784, "외국인·콜": -4, "외국인·풋": 3, "외국인·코스피": -12185, "외국인·코스닥": -1646}, {"t": "1526", "외국인": -2154, "기관계": 2860, "개인": -841, "외국인·콜": -4, "외국인·풋": 3}, {"t": "1527", "외국인": -2092, "기관계": 2826, "개인": -867, "외국인·콜": -4, "외국인·풋": 3, "외국인·코스피": -12185, "외국인·코스닥": -1646}, {"t": "1528", "외국인": -1997, "기관계": 2762, "개인": -896, "외국인·콜": -4, "외국인·풋": 3, "외국인·코스피": -12185, "외국인·코스닥": -1646}, {"t": "1529", "외국인": -1856, "기관계": 2673, "개인": -914, "외국인·콜": -4, "외국인·풋": 3}, {"t": "1530", "외국인": -1807, "기관계": 2589, "개인": -920, "외국인·콜": -4, "외국인·풋": 3, "외국인·코스피": -12185, "외국인·코스닥": -1646}, {"t": "1531", "외국인": -1705, "기관계": 2394, "개인": -847, "외국인·콜": -5, "외국인·풋": 4, "외국인·코스피": -11319, "외국인·코스닥": -1495}, {"t": "1532", "외국인": -1689, "기관계": 2322, "개인": -779, "외국인·콜": -5, "외국인·풋": 4}, {"t": "1533", "외국인": -1860, "기관계": 2257, "개인": -612, "외국인·콜": -5, "외국인·풋": 3, "외국인·코스피": -11319, "외국인·코스닥": -1495}, {"t": "1534", "외국인": -1895, "기관계": 2163, "개인": -513, "외국인·콜": -6, "외국인·풋": 4, "외국인·코스피": -11319, "외국인·코스닥": -1495}, {"t": "1535", "외국인": -1927, "기관계": 2139, "개인": -454, "외국인·콜": -7, "외국인·풋": 4}, {"t": "1536", "외국인": -1927, "기관계": 2139, "개인": -454, "외국인·콜": -7, "외국인·풋": 4, "외국인·코스피": -11319, "외국인·코스닥": -1495}, {"t": "1537", "외국인": -1927, "기관계": 2139, "개인": -454, "외국인·콜": -7, "외국인·풋": 4, "외국인·코스피": -11319, "외국인·코스닥": -1495}, {"t": "1538", "외국인": -1927, "기관계": 2139, "개인": -454, "외국인·콜": -7, "외국인·풋": 4}, {"t": "1539", "외국인": -1927, "기관계": 2139, "개인": -454, "외국인·콜": -7, "외국인·풋": 4, "외국인·코스피": -11319, "외국인·코스닥": -1495}, {"t": "1540", "외국인": -1927, "기관계": 2139, "개인": -454, "외국인·콜": -7, "외국인·풋": 4, "외국인·코스피": -11318, "외국인·코스닥": -1494}, {"t": "1541", "외국인": -1927, "기관계": 2139, "개인": -454, "외국인·콜": -7, "외국인·풋": 4}, {"t": "1542", "외국인": -1927, "기관계": 2139, "개인": -454, "외국인·콜": -7, "외국인·풋": 4, "외국인·코스피": -11318, "외국인·코스닥": -1494}, {"t": "1543", "외국인": -1927, "기관계": 2139, "개인": -454, "외국인·콜": -7, "외국인·풋": 4, "외국인·코스피": -11318, "외국인·코스닥": -1494}, {"t": "1544", "외국인": -1927, "기관계": 2139, "개인": -454, "외국인·콜": -7, "외국인·풋": 4}, {"t": "1545", "외국인": 1120, "기관계": -1496, "개인": 53, "외국인·코스피": -11318, "외국인·코스닥": -1493}, {"t": "1546", "외국인·코스피": -11318, "외국인·코스닥": -1493}, {"t": "1548", "외국인·코스피": -11318, "외국인·코스닥": -1493}, {"t": "1549", "외국인·코스피": -11318, "외국인·코스닥": -1493}, {"t": "1551", "외국인·코스피": -11318, "외국인·코스닥": -1493}], "flow_date": "20261222", "current_flows": {"개인": 53, "외국인": 1120, "기관계": -1496, "금융투자": 2126, "투신": -3832, "은행": 8, "외국인·코스피": -11318, "외국인·코스닥": -1493}, "recording": true, "night": {"price": 802.2, "change": -5.8, "change_pct": -0.72, "volume": 16600, "at": "08:44"}}, "/api/top-value": {"source": "naver", "kospi": [{"name": "삼성전자", "code": "005930", "price": 178900.0, "change_pct": -3.61, "value_eok": 24446, "time": "2026-12-22T15:50:25+09:00"}, {"name": "SK하이닉스", "code": "000660", "price": 1182000.0, "change_pct": -5.21, "value_eok": 20291, "time": "2026-12-22T15:50:26+09:00"}, {"name": "삼성전자우", "code": "005935", "price": 155000.0, "change_pct": -3.97, "value_eok": 6821, "time": "2026-12-22T15:50:24+09:00"}, {"name": "현대차", "code": "005380", "price": 316000.0, "change_pct": 0.64, "value_eok": 4727, "time": "2026-12-22T15:50:27+09:00"}, {"name": "삼성전기", "code": "009150", "price": 943000.0, "change_pct": -5.7, "value_eok": 3198, "time": "2026-12-22T15:50:27+09:00"}, {"name": "삼성SDI", "code": "006400", "price": 441000.0, "change_pct": -6.17, "value_eok": 2759, "time": "2026-12-22T15:50:24+09:00"}, {"name": "SK스퀘어", "code": "402340", "price": 691000.0, "change_pct": -5.86, "value_eok": 2527, "time": "2026-12-22T15:50:19+09:00"}, {"name": "현대모비스", "code": "012330", "price": 450500.0, "change_pct": 0.78, "value_eok": 1874, "time": "2026-12-22T15:50:26+09:00"}, {"name": "삼성에스디에스", "code": "018260", "price": 293000.0, "change_pct": 1.03, "value_eok": 1268, "time": "2026-12-22T15:50:24+09:00"}, {"name": "기아", "code": "000270", "price": 107000.0, "change_pct": 3.68, "value_eok": 1220, "time": "2026-12-22T15:50:24+09:00"}], "kosdaq": [{"name": "데스틴파워", "code": "273940", "price": 8670.0, "change_pct": 44.5, "value_eok": 10322, "time": "2026-12-22T15:50:25+09:00"}, {"name": "엔키화이트햇", "code": "0091L0", "price": 85400.0, "change_pct": 4.79, "value_eok": 5429, "time": "2026-12-22T15:50:27+09:00"}, {"name": "한컴위드", "code": "054920", "price": 8080.0, "change_pct": 25.86, "value_eok": 2499, "time": "2026-12-22T15:50:27+09:00"}, {"name": "안랩", "code": "053800", "price": 342500.0, "change_pct": 3.79, "value_eok": 2280, "time": "2026-12-22T15:50:18+09:00"}, {"name": "하나에어로", "code": "271160", "price": 8700.0, "change_pct": 23.58, "value_eok": 1774, "time": "2026-12-22T15:50:18+09:00"}, {"name": "주성엔지니어링", "code": "036930", "price": 143500.0, "change_pct": -8.48, "value_eok": 1559, "time": "2026-12-22T15:50:23+09:00"}, {"name": "AP위성", "code": "211270", "price": 13530.0, "change_pct": 29.97, "value_eok": 1417, "time": "2026-12-22T15:50:20+09:00"}, {"name": "다비오", "code": "0012G0", "price": 16830.0, "change_pct": -27.61, "value_eok": 1387, "time": "2026-12-22T15:50:27+09:00"}, {"name": "인터엑스", "code": "480200", "price": 9060.0, "change_pct": -28.55, "value_eok": 1076, "time": "2026-12-22T15:50:20+09:00"}, {"name": "엑스게이트", "code": "356680", "price": 34000.0, "change_pct": 3.19, "value_eok": 953, "time": "2026-12-22T15:50:24+09:00"}], "time": "2026-12-22T15:50:27+09:00"}};
+window.__SNAPSHOT_TIME__ = "2026-12-22(화) 15:52";
+window.__SNAPSHOT_NOTE__ = "";
+window.fetch = async (url, opts) => {
+  const u = new URL(url, "http://snapshot");
+  const body = (opts && opts.method && opts.method !== "GET") ? undefined : window.__SNAPSHOT__[u.pathname + u.search];
+  return body === undefined
+    ? new Response(JSON.stringify({ detail: "스냅샷에 없는 데이터입니다" }), { status: 404 })
+    : new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+};
+</script>
+<script>
+"use strict";
+
+const $ = (s) => document.querySelector(s);
+const QUICK = [
+  ["005930", "삼성전자"], ["000660", "SK하이닉스"], ["373220", "LG엔솔"], ["005380", "현대차"],
+  ["035420", "NAVER"], ["105560", "KB금융"], ["012450", "한화에어로"], ["035720", "카카오"],
+];
+let current = { code: "005930", quote: null };
+let futData = null;
+
+// ------------------------------------------------------------ format
+const fmt = (v, d = 0) =>
+  v === null || v === undefined || Number.isNaN(v) ? "-" :
+  Number(v).toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const signed = (v, d = 0) => (v === null || v === undefined ? "-" : (v > 0 ? "+" : "") + fmt(v, d));
+const cls = (v) => (v > 0 ? "up" : v < 0 ? "down" : "flat");
+const arrow = (v) => (v > 0 ? "▲" : v < 0 ? "▼" : "");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hhmm = (t) => (t && t.length >= 4 ? `${t.slice(0, 2)}:${t.slice(2, 4)}` : t || "");
+const ymd = (d) => (d && d.length === 8 ? `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6)}` : d || "");
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+  return body;
+}
+function fail(el, e) { el.innerHTML = `<div class="err">불러오기 실패: ${esc(e.message)}</div>`; }
+
+// ------------------------------------------------------------ status
+async function loadStatus() {
+  const s = await api("/api/status");
+  $("#mode-badge").textContent = s.demo_mode ? "데모 데이터" : "KB OpenAPI 연결";
+  $("#mode-badge").className = "badge " + (s.demo_mode ? "demo" : "live");
+  $("#demo-banner").hidden = !s.demo_mode;
+  const rb = $("#rule-badge");
+  rb.textContent = s.rule.active ? `상승종목 매수제한 중 ${s.rule.window}` : `매수제한 ${s.rule.window} (비활성)`;
+  rb.className = "badge " + (s.rule.active ? "rule-on" : "");
+  $("#clock").textContent = `KST ${s.now}`;
+  // 리포트 제목 띠: "2026.10.01 (목)  장마감 수급"
+  const [y, mo, d] = s.now.slice(0, 10).split("-").map(Number);
+  const wd = "일월화수목금토"[new Date(y, mo - 1, d).getDay()];
+  const title = s.now.slice(11, 16) < "15:30" && s.now.slice(11, 16) >= "08:30" ? "장중 수급" : "장마감 수급";  // 장중에 받은 것은 '장중'으로 표시
+  const note = window.__SNAPSHOT_NOTE__ ? ` · ${window.__SNAPSHOT_NOTE__}` : "";
+  $("#report-title").innerHTML = `<span class="t">${title}</span><span class="d">${y}.${String(mo).padStart(2, "0")}.${String(d).padStart(2, "0")} (${wd}) · ${s.now.slice(11, 16)} 기준${note}</span>`;
+}
+
+// ------------------------------------------------------------ market
+// 막대 길이 기준(억원): 이 금액이면 막대가 한쪽 끝까지 찬다. 넘는 값은 끝에서 잘린다.
+// scale을 안 주면 묶음 안 최댓값 기준(프로그램 매매 등).
+const BAR_SCALE = { kospi: 20000, kosdaq: 5000, futures: 30000, call: 200, put: 200 };  // 2조 · 5천억 · 3조 · 200억
+
+function barRows(items, key, hlNames = [], scale = null) {
+  const max = scale || Math.max(1, ...items.map((i) => Math.abs(i[key] || 0)));
+  return items.map((i) => {
+    const v = i[key] || 0, w = Math.min(1, Math.abs(v) / max) * 50;
+    return `<div class="bar-row ${hlNames.includes(i.name) ? "hl" : ""}">
+      <span>${esc(i.name)}</span>
+      <div class="bar-track"><div class="bar ${v >= 0 ? "pos" : "neg"}" style="width:${w}%"></div></div>
+      <span class="val ${cls(v)}">${signed(v)}</span></div>`;
+  }).join("");
+}
+
+async function loadMarket() {
+  try {
+    const m = await api("/api/market");
+    const t = m.time || "";
+    // 자료 출처: KB OpenAPI가 막힌 날(해외 서버 등)에는 서버가 네이버 증권으로 대신 만든다 -> 화면 위에 표시
+    const naive = m.source === "naver";
+    const hm = t.length >= 12 ? ` · ${t.slice(8, 10)}:${t.slice(10, 12)}` : t ? ` · ${ymd(t.slice(0, 8))}` : "";
+    $("#market-time").innerHTML = naive ? `<span class="src-note">네이버 증권 대체</span>${hm}` : "IVSA0070" + hm;
+    $("#indices").innerHTML = m.indices.map((i) => `
+      <div class="index"><div class="n">${esc(i.name)}</div>
+      <div class="v ${cls(i.change)}">${fmt(i.value, 2)}</div>
+      <div class="${cls(i.change)}">${arrow(i.change)} ${fmt(Math.abs(i.change ?? 0), 2)} (${signed(i.change_pct, 2)}%)</div>
+      ${MINI_IDS.includes(i.id) ? `<svg class="mini" data-id="${esc(i.id)}" role="img" aria-label="${esc(i.name)} 당일 흐름"></svg>` : ""}</div>`).join("")
+      || `<div class="empty">지수 데이터 없음</div>`;
+    drawMinis();
+    const b = m.breadth;
+    const br = (n, x) => `<span>${n} <b class="up">▲${fmt((x.up || 0) + (x.ulmt || 0))}</b> · ${fmt(x.unchng)} · <b class="down">▼${fmt((x.dwn || 0) + (x.llmt || 0))}</b></span>`;
+    $("#breadth").innerHTML = br("코스피", b.kospi) + br("코스닥", b.kosdaq);
+    // 등락 종목수: 상승(빨강)·보합(회색)·하락(파랑) 비율을 가로 막대로
+    const bbar = (n, x) => {
+      const up = (x.up || 0) + (x.ulmt || 0), dn = (x.dwn || 0) + (x.llmt || 0), st = x.unchng || 0, tot = up + dn + st || 1;
+      const seg = (c, v) => v ? `<span class="${c}" style="width:${(v / tot) * 100}%">${v / tot > 0.08 ? fmt(v) : ""}</span>` : "";
+      return `<div class="bb"><div class="bb-head"><b>${n}</b><span><span class="up">상승 ${fmt(up)}</span> · 보합 ${fmt(st)} · <span class="down">하락 ${fmt(dn)}</span></span></div>
+        <div class="bb-bar" role="img" aria-label="${n} 상승 ${up} 보합 ${st} 하락 ${dn}">${seg("u", up)}${seg("s", st)}${seg("d", dn)}</div>
+        <div class="bb-foot"><span>상승 ${fmt((up / tot) * 100, 0)}% · 상한가 ${fmt(x.ulmt || 0)}</span><span>하한가 ${fmt(x.llmt || 0)} · 하락 ${fmt((dn / tot) * 100, 0)}%</span></div></div>`;
+    };
+    $("#breadth-bars").innerHTML = bbar("코스피", b.kospi) + bbar("코스닥", b.kosdaq);
+
+    const p = m.program;
+    $("#program-market").innerHTML = `<div class="pgm">${barRows([
+      { name: "차익", v: p.arbitrage }, { name: "비차익", v: p.non_arbitrage }, { name: "합계", v: p.total },
+    ], "v", ["합계"])}</div><p class="muted">순매수 금액 · 단위는 KB 전문 원문 기준</p>`;
+
+    const main = ["외국인", "기관계", "개인"];
+    const pick = (names) => names.map((n) => m.investors.find((i) => i.name === n)).filter(Boolean);
+    // 현물: 외국인·기관계·개인·금융투자 (투신·은행 제외) / 선물·옵션: 외국인·기관계·개인
+    const spot = pick([...main, "금융투자"]), big3 = pick(main);
+    const scaleNote = (k) => BAR_SCALE[k] >= 10000 ? `${BAR_SCALE[k] / 10000}조` : `${fmt(BAR_SCALE[k])}억`;
+    const col = (title, key, rows) => `<div><h3>${title} <span class="scale-note">막대 기준 ${scaleNote(key)}</span></h3>
+      <div class="pgm">${barRows(rows, key, main, BAR_SCALE[key])}</div></div>`;
+    // 네이버 자료에는 옵션 수급이 없다 -> 값이 있는 칸만 그린다 (빈 칸 '-\'만 늘어놓지 않게)
+    const hasFut = big3.some((i) => i.futures != null);
+    const hasOpt = big3.some((i) => i.call != null || i.put != null);
+    $("#investors").innerHTML = m.investors.length ? `
+      <div class="inv-group"><h4>현물</h4><div class="inv-cols two">${col("코스피", "kospi", spot)}${col("코스닥", "kosdaq", spot)}</div></div>
+      <div class="inv-group"><h4>선물 · 옵션 (KOSPI200)</h4>
+        ${!hasFut && !hasOpt
+          ? `<p class="muted">선물·옵션 수급은 장 마감 약 1시간 뒤 KB에서 초기화되어, 지금은 표시할 값이 없습니다.</p>`
+          : `${hasFut ? col("선물", "futures", big3) : ""}
+        ${hasOpt ? `<div class="inv-cols pair">${col("콜옵션", "call", big3)}${col("풋옵션", "put", big3)}</div>` : ""}`}</div>
+      <p class="muted">${naive ? "네이버 증권 · 투자자별 매매동향 (현물·선물, 억원) · 옵션 수급은 없음" : "IVSA0070 투자자별 매매동향 · 단위 억원"}</p>` : `<div class="empty">수급 데이터 없음</div>`;
+  } catch (e) { fail($("#indices"), e); }
+}
+
+// ------------------------------------------------------------ index mini charts
+let intraday = {};
+const MINI_IDS = ["KGG01P", "QGG01P", "CME@NQ"];  // 미니차트: 코스피·코스닥·나스닥 선물(야후 1분봉, live_snapshot.add_nq). KOSPI200 선물은 수치만
+
+async function loadIntraday() {
+  try { intraday = await api("/api/indices/intraday"); drawMinis(); } catch { /* 미니차트는 없어도 지수 카드는 유지 */ }
+}
+
+function drawMinis() {
+  document.querySelectorAll("svg.mini").forEach((svg) => {
+    const d = intraday[svg.dataset.id], note = document.querySelector(`[data-note="${svg.dataset.id}"]`);
+    const pts = (d?.points || []).filter((p) => p.c != null);
+    if (note) note.textContent = d?.recorded ? (pts.length ? `서버 기록 ${hhmm(pts[0].t)}~${hhmm(pts[pts.length - 1].t)}` : "서버 기록 없음 (1분마다 쌓임)") : "";
+    const W = svg.clientWidth || 200, H = 64;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    if (pts.length < 2) { svg.innerHTML = ""; return; }
+    // 코스피·코스닥은 정규장 09:00~15:30 고정 축, 나스닥 선물은 기록 구간
+    const t0 = d.recorded ? toMin(pts[0].t) : 9 * 60, t1 = d.recorded ? toMin(pts[pts.length - 1].t) : 15 * 60 + 30;
+    const prev = d.prev_close ?? pts[0].c;
+    const vals = [...pts.map((p) => p.c), prev];
+    const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+    const x = (t) => 2 + ((toMin(t) - t0) / Math.max(1, t1 - t0)) * (W - 4);
+    const y = (v) => H - 14 - ((v - lo) / span) * (H - 20);
+    const last = pts[pts.length - 1].c, color = last >= prev ? "var(--up)" : "var(--down)";
+    // 전일 종가(기준선) 위는 빨강, 아래는 파랑 - 선을 기준선과 만나는 곳에서 잘라 토막마다 색을 준다
+    const base = y(prev), segs = [];
+    let seg = null, up = null;
+    pts.forEach((p) => {
+      const q = { x: x(p.t), y: y(p.c), up: p.c >= prev };
+      if (seg && q.up !== up) {
+        const a = seg[seg.length - 1], cx = a.x + (q.x - a.x) * ((base - a.y) / ((q.y - a.y) || 1));
+        seg.push({ x: cx, y: base });
+        segs.push({ up, pts: seg });
+        seg = [{ x: cx, y: base }];
+      }
+      (seg = seg || []).push(q);
+      up = q.up;
+    });
+    if (seg && seg.length > 1) segs.push({ up, pts: seg });
+    const col = (u) => (u ? "var(--up)" : "var(--down)");
+    const path = (s) => s.pts.map((p) => `${p.x},${p.y}`).join(" ");
+    const lx = x(pts[pts.length - 1].t);
+    svg.innerHTML =
+      segs.map((s) => `<polygon points="${s.pts[0].x},${base} ${path(s)} ${s.pts[s.pts.length - 1].x},${base}"`
+                    + ` fill="${col(s.up)}" opacity=".12"/>`).join("") +
+      `<line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--muted)" stroke-dasharray="3 3" opacity=".7"/>` +
+      segs.map((s) => `<polyline fill="none" stroke="${col(s.up)}" stroke-width="1.8" stroke-linejoin="round"`
+                    + ` points="${path(s)}"/>`).join("") +
+      `<circle cx="${lx}" cy="${y(last)}" r="2.5" fill="${color}"/>` +
+      `<text x="2" y="${H - 1}">${d.recorded ? hhmm(pts[0].t) : "09:00"}</text>` +
+      `<text x="${W - 2}" y="${H - 1}" text-anchor="end">${d.recorded ? hhmm(pts[pts.length - 1].t) : "15:30"}</text>`;
+  });
+}
+
+async function loadThemes() {
+  try {
+    const d = await api("/api/themes");
+    $("#themes-source").textContent = d.source === "naver" ? "네이버 금융 테마 · 등락률 상위" : "KB 업종랭킹 (네이버 테마 조회 실패 시 대체)";
+    // 요약은 수치로만: 상승·하락 종목수와 주도주 등락률
+    const sum = (t) => {
+      const parts = [];
+      if (t.total) parts.push(t.fall ? `${fmt(t.total)}종목 중 <b>${fmt(t.rise)} 상승</b> · ${fmt(t.fall)} 하락` : `<b>${fmt(t.total)}종목 모두 상승</b>`);
+      if (t.leaders?.length) parts.push("주도주 " + t.leaders.map((s) => `<b>${esc(s.name)}</b> <span class="${cls(s.change_pct)}">${signed(s.change_pct, 2)}%</span>`).join(", "));
+      return parts.join("<br>");
+    };
+    // 테마 옆 '이유': 그날 뉴스 제목 한두 줄 (서버가 테마 이름·원인 표현으로 고른 것, 누르면 기사)
+    const why = (t) => (t.reason || []).length ? `<span class="why">← ${t.reason.map((r) => r.u
+      ? `<a href="${esc(r.u)}" target="_blank" rel="noopener">${esc(r.t)}</a>` : esc(r.t)).join(" · ")}</span>` : "";
+    // 한 줄 요약: 상위 3개 테마 이름(괄호 설명 제외)과 평균 등락률
+    const short = (n) => String(n).replace(/\(.*?\)/g, "").trim();
+    const pcts = d.themes.map((t) => t.change_pct).filter((v) => v != null);
+    // 이슈 테마: 네이버 테마 목록에 없는 그날 재료 (같은 기사에 묶인 급등주들)
+    const iss = d.issues || [];
+    const issueHtml = iss.map((g) => `
+      <div class="theme-row issue"><span class="rank">🔥</span><span class="tname">${esc(g.name)} <small>이슈</small></span>
+      <span class="pct ${cls(g.change_pct)}">${signed(g.change_pct, 2)}%</span>
+      <span class="tsum">${g.stocks.map((s) => `<b>${esc(s.name)}</b> <span class="${cls(s.change_pct)}">${signed(s.change_pct, 2)}%</span>`).join(", ")}
+      <br>${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.headline)}</a>` : esc(g.headline)}</span></div>`).join("");
+    const issLead = iss.length ? `<b>${iss.map((g) => esc(g.name)).join(" · ")}</b> 이슈와 ` : "";
+    const lead = d.themes.length ? `<p class="theme-lead">오늘은 ${issLead}<b>${d.themes.slice(0, 3).map((t) => esc(short(t.name))).join(" · ")}</b> 테마가 강세
+      (상위 ${d.themes.length}개 평균 <span class="${cls(pcts[0])}">${signed(pcts.reduce((a, c) => a + c, 0) / (pcts.length || 1), 2)}%</span>)</p>` : "";
+    $("#themes").innerHTML = d.themes.length ? lead + issueHtml + d.themes.map((t, i) => `
+      <div class="theme-row"><span class="rank">${i + 1}</span><span class="tname">${esc(t.name)}${why(t)}</span>
+      <span class="pct ${cls(t.change_pct)}">${signed(t.change_pct, 2)}%</span>
+      ${sum(t) ? `<span class="tsum">${sum(t)}</span>` : ""}</div>`).join("") : `<div class="empty">테마 데이터 없음</div>`;
+  } catch (e) { fail($("#themes"), e); }
+}
+
+// 거래대금 상위: 코스피·코스닥 각 10종목 (네이버 증권, ETF 제외). 금액은 억원, 1조 넘으면 조 단위
+async function loadTopValue() {
+  try {
+    const d = await api("/api/top-value");
+    const won = (v) => v == null ? "-" : v >= 10000 ? `${(v / 10000).toFixed(v >= 100000 ? 1 : 2)}조` : `${fmt(v)}억`;
+    const col = (title, rows) => `<div class="tv-col"><h3 class="sub-head">${title}</h3>${rows.length ? rows.map((s, i) => `
+      <div class="tv-row"><span class="rank">${i + 1}</span><span class="tv-n">${esc(s.name)}</span>
+      <span class="pct ${cls(s.change_pct)}">${signed(s.change_pct, 2)}%</span><span class="tv-v">${won(s.value_eok)}</span></div>`).join("")
+      : `<div class="empty">데이터 없음</div>`}</div>`;
+    const t = String(d.time || "");
+    $("#topvalue-source").textContent = "코스피 · 코스닥 각 10종목 (ETF 제외) · 네이버 증권" + (t.length >= 16 ? ` ${t.slice(11, 16)}` : "");
+    $("#topvalue").innerHTML = `<div class="tv-grid">${col("코스피", d.kospi || [])}${col("코스닥", d.kosdaq || [])}</div>`;
+  } catch (e) { fail($("#topvalue"), e); }
+}
+
+// 금리 변화: bp(0.01%p)와, 전일 금리 대비 변동률(%)을 괄호로 - 예: 3.5bp (+0.79%)
+function bondMove(b) {
+  if (b.change == null) return "-";
+  const prev = b.yield - b.change;
+  const pct = prev ? (b.change / prev) * 100 : null;
+  return `${fmt(Math.abs(b.change) * 100, 1)}bp` + (pct == null ? "" : ` (${signed(pct, 2)}%)`);
+}
+
+async function loadMacro() {
+  try {
+    const { usd_krw: u, treasury_10y: b } = await api("/api/macro");
+    $("#usdkrw").innerHTML = u
+      ? `<div class="v ${cls(u.change)}">${fmt(u.rate, 2)}</div><div class="${cls(u.change)}">${arrow(u.change)} ${fmt(Math.abs(u.change ?? 0), 2)} (${signed(u.change_pct, 2)}%)</div>`
+      : `<div class="empty">데이터 없음</div>`;
+    if ($("#usd-src")) $("#usd-src").textContent = u && u.source === "naver" ? "네이버(하나은행)" : "IVA60190";
+    $("#bond-date").textContent = b && b.source === "naver" ? `네이버 · ${ymd(b.date)} ${b.time || ""}`
+      : b && b.date ? `IVA10370 · ${ymd(b.date)}` : "IVA10370";
+    $("#tsy10").innerHTML = b
+      ? `<div class="v ${cls(b.change)}">${fmt(b.yield, 3)}%</div><div class="${cls(b.change)}">${arrow(b.change)} ${bondMove(b)}</div>`
+      : `<div class="empty">데이터 없음</div>`;
+  } catch (e) { fail($("#usdkrw"), e); fail($("#tsy10"), e); }
+}
+
+// ------------------------------------------------------------ futures chart
+// HTS 0783 '투자자별매매동향-추이'처럼: 좌측 축 = KOSPI200 선물지수(검정),
+// 우측 축 = 투자자별 선물 순매수 누적(억원), 우측 체크박스로 계열 선택
+const SESSION_START = 8 * 60 + 45, SESSION_END = 15 * 60 + 45;
+const toMin = (t) => +t.slice(0, 2) * 60 + +t.slice(2, 4);
+const INVESTORS = [
+  { key: "개인", label: "개인", color: "#f08c00" },
+  { key: "외국인", label: "외인", color: "#e03131" },
+  { key: "기관계", label: "기관", color: "#1c7ed6" },
+  { key: "금융투자", label: "금투", color: "#2f9e44" },
+  { key: "투신", label: "투신", color: "#ae3ec9" },
+  { key: "은행", label: "은행", color: "#868e96" },
+];
+const INDEX_KEY = "지수", INDEX_COLOR = "var(--ink)";
+const futSelected = new Set(loadSelected());
+
+function loadSelected() {
+  try { const v = JSON.parse(localStorage.getItem("futSelected")); if (Array.isArray(v) && v.length) return v; } catch {}
+  return ["외국인", INDEX_KEY];
+}
+function saveSelected() { try { localStorage.setItem("futSelected", JSON.stringify([...futSelected])); } catch {} }
+
+function renderChecks() {
+  const items = [...INVESTORS.map((i) => ({ key: i.key, label: i.label, color: i.color })), { key: INDEX_KEY, label: "지수", color: INDEX_COLOR }];
+  $("#fut-checks").innerHTML = items.map((i) => `
+    <label style="--series:${i.color}"><input type="checkbox" data-key="${i.key}" ${futSelected.has(i.key) ? "checked" : ""}>
+    <span class="sw2" style="background:${i.color}"></span>${i.label}</label>`).join("");
+}
+renderChecks();
+$("#fut-checks").addEventListener("change", (e) => {
+  const k = e.target.dataset.key;
+  if (!k) return;
+  e.target.checked ? futSelected.add(k) : futSelected.delete(k);
+  saveSelected();
+  drawFutures();
+});
+
+async function loadFutures() {
+  try {
+    futData = await api(`/api/futures?minutes=1`);
+    const f = futData.futures, cf = futData.current_flows || {};
+    $("#fut-name").textContent = `· ${f.name} (${f.code})`;
+    $("#fut-head").innerHTML = `
+      <span class="price">${fmt(f.price, 2)}</span>
+      <span class="${cls(f.change)}">${arrow(f.change)} ${fmt(Math.abs(f.change ?? 0), 2)} (${signed(f.change_pct, 2)}%)</span>
+      <span class="flow">미결제 ${fmt(f.open_interest)}</span>`;
+    const names = INVESTORS.map((i) => i.key).filter((k) => k in cf);
+    $("#fut-table").innerHTML = `<thead><tr><th></th>${names.map((n) => `<th>${n}</th>`).join("")}</tr></thead>
+      <tbody><tr><td>순매수</td>${names.map((n) => `<td class="${cls(cf[n])}">${signed(cf[n])}</td>`).join("")}</tr></tbody>`;
+    let note;
+    if (!futData.recording) note = "데모 모드: 투자자별 선물 순매수 추이는 가짜 데이터입니다.";
+    else if (!futData.flows.length) note = "투자자별 선물 순매수는 KB OpenAPI가 분 단위 추이를 제공하지 않아, 서버가 장중(08:45~15:45) 1분마다 기록합니다. 아직 기록이 없습니다.";
+    else {
+      const first = futData.flows[0].t;
+      note = `순매수 추이는 서버가 1분마다 기록한 값입니다 (${ymd(futData.flow_date)}, ${futData.flows.length}건).` +
+        (first > "0845" ? ` 08:45~${hhmm(first)}은 서버가 꺼져 있어 기록이 없습니다 (KB OpenAPI는 지난 분 단위 수급을 제공하지 않음).` : "") +
+        " 서버를 장 시작 전에 켜 두면 하루 전체가 그려집니다.";
+    }
+    $("#fut-note").textContent = note;
+    drawFutures();
+  } catch (e) { fail($("#fut-head"), e); }
+}
+
+function drawFutures() {
+  const svg = $("#fut-chart");
+  if (!futData) return;
+  // 가로로 긴 차트: 높이 = 폭의 절반 (180~420px) → 폰에서도 세로로 길어지지 않음
+  const W = svg.clientWidth || 900, H = Math.round(Math.min(420, Math.max(180, W * 0.5)));
+  svg.style.height = `${H}px`;
+  const TICKS = H < 320 ? 4 : 8;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  // 폰처럼 좁으면 좌우 축 여백·글자를 줄여 그래프 영역을 넓힌다
+  const narrow = W < 520;
+  svg.classList.toggle("narrow", narrow);
+  const L = narrow ? 44 : 66, R = narrow ? 40 : 64, T = 12, B = H - (narrow ? 20 : 26);
+  const plotW = W - L - R;
+  const x = (min) => L + ((min - SESSION_START) / (SESSION_END - SESSION_START)) * plotW;
+  const bars = futData.bars;
+  const investors = INVESTORS.filter((i) => futSelected.has(i.key));
+  const showIndex = futSelected.has(INDEX_KEY);
+
+  // 시간축: 08:45 ~ 15:45. 눈금선 30분(좁으면 1시간), 글자는 서로 겹치지 않게 간격을 두고 표시
+  const step = plotW < 560 ? 60 : 30;
+  const labelGap = narrow ? 30 : 40;
+  const hm = (m) => narrow ? `${Math.floor(m / 60)}시` : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const ty = H - (narrow ? 5 : 8);
+  let out = `<rect x="${L}" y="${T}" width="${plotW}" height="${B - T}" fill="none" stroke="var(--line)"/><g class="grid">`;
+  let lastLabel = L;
+  out += `<text x="${L}" y="${ty}" text-anchor="start">${narrow ? "8:45" : "08:45"}</text>`;
+  for (let m = 9 * 60; m <= SESSION_END; m += step) {
+    const xx = x(m);
+    out += `<line x1="${xx}" x2="${xx}" y1="${T}" y2="${B}"/>`;
+    if (xx - lastLabel >= labelGap && W - R - xx >= labelGap) {
+      out += `<text x="${xx}" y="${ty}" text-anchor="middle">${hm(m)}</text>`;
+      lastLabel = xx;
+    }
+  }
+  out += `<text x="${W - R}" y="${ty}" text-anchor="end">15:45</text></g>`;
+
+  // 좌측 축: KOSPI200 선물지수
+  if (showIndex && bars.length) {
+    const lo = Math.min(...bars.map((b) => b.c)), hi = Math.max(...bars.map((b) => b.c));
+    const pad = (hi - lo) * 0.05 || 0.5;
+    const y = (v) => B - ((v - (lo - pad)) / (hi - lo + pad * 2)) * (B - T);
+    out += `<g class="grid">`;
+    for (let i = 0; i <= TICKS; i++) {
+      const v = lo - pad + ((hi - lo + pad * 2) * i) / TICKS;
+      out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>` +
+             `<text x="${L - 4}" y="${y(v) + 4}" text-anchor="end">${fmt(v, narrow ? 0 : 2)}</text>`;
+    }
+    out += `</g>`;
+    const pts = bars.map((b) => [x(toMin(b.t)), y(b.c)]);
+    out += `<polyline fill="none" stroke="${INDEX_COLOR}" stroke-width="${narrow ? 2.2 : 3.6}" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(" ")}"/>`;
+  }
+
+  // 우측 축: 투자자별 선물 순매수 누적 (선택된 계열 공통 축)
+  const flows = futData.flows;
+  // 실제로 기록된 값만 그린다 (기록 없는 구간을 이어 그리지 않음)
+  const seriesOf = (key) => flows.filter((f) => f[key] != null).map((f) => ({ t: f.t, v: f[key] }));
+  const all = investors.map((i) => ({ ...i, s: seriesOf(i.key) })).filter((i) => i.s.length);
+  if (all.length) {
+    const vals = all.flatMap((i) => i.s.map((p) => p.v));
+    let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+    const pad = (hi - lo) * 0.05 || 100;
+    lo -= pad; hi += pad;
+    const y = (v) => B - ((v - lo) / (hi - lo)) * (B - T);
+    const tick = niceStep((hi - lo) / TICKS);
+    for (let v = Math.ceil(lo / tick) * tick; v <= hi; v += tick) {
+      out += `<text x="${W - R + 6}" y="${y(v) + 4}">${fmt(v)}</text>`;
+      if (!showIndex) out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>`;
+    }
+    for (const inv of all) {
+      const width = inv.key === "외국인" ? (narrow ? 2.2 : 3.6) : (narrow ? 1.5 : 2.4);
+      const pts = inv.s.map((p) => [x(toMin(p.t)), y(p.v)]);
+      // 5분 넘게 기록이 끊긴 곳은 선을 끊는다 (모두 실선)
+      let seg = [pts[0]];
+      const flush = () => {
+        if (seg.length > 1) out += `<polyline fill="none" stroke="${inv.color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round" points="${seg.join(" ")}"/>`;
+      };
+      for (let k = 1; k < pts.length; k++) {
+        if (toMin(inv.s[k].t) - toMin(inv.s[k - 1].t) > 5) { flush(); seg = [pts[k]]; } else seg.push(pts[k]);
+      }
+      flush();
+      const [lx, ly] = pts[pts.length - 1];
+      out += `<circle cx="${lx}" cy="${ly}" r="${width}" fill="${inv.color}"/>`;
+    }
+  }
+
+  // 좌상단 범례 (HTS처럼 ■외국인 ■KOSPI200)
+  const legend = [...investors.map((i) => [i.key, i.color]), ...(showIndex ? [["KOSPI200", INDEX_COLOR]] : [])];
+  let lx = L + 8;
+  for (const [name, color] of legend) {
+    out += `<rect x="${lx}" y="${T + 7}" width="4" height="10" fill="${color}"/><text x="${lx + 7}" y="${T + 16}" style="fill:${color};font-weight:600">${name}</text>`;
+    lx += 16 + name.length * 12;
+  }
+  out += `<line id="cross" class="cross" x1="0" x2="0" y1="${T}" y2="${B}" visibility="hidden"/>`;
+  svg.innerHTML = out;
+  svg.onmousemove = (e) => hover(e, x, plotW, L);
+  svg.onmouseleave = () => { $("#fut-tip").hidden = true; $("#cross")?.setAttribute("visibility", "hidden"); };
+}
+
+function niceStep(raw) {
+  const p = 10 ** Math.floor(Math.log10(raw || 1)), n = raw / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+}
+
+function hover(e, x, plotW, L) {
+  const svg = $("#fut-chart"), rect = svg.getBoundingClientRect();
+  const px = ((e.clientX - rect.left) / rect.width) * svg.viewBox.baseVal.width;
+  const min = SESSION_START + ((px - L) / plotW) * (SESSION_END - SESSION_START);
+  const nearest = (arr) => arr.reduce((best, r) => (Math.abs(toMin(r.t) - min) < Math.abs(toMin(best.t) - min) ? r : best), arr[0]);
+  const bar = futData.bars.length ? nearest(futData.bars) : null;
+  const flow = futData.flows.length ? nearest(futData.flows) : null;
+  if (!bar && !flow) return;
+  const t = (bar || flow).t;
+  const cross = $("#cross");
+  cross.setAttribute("x1", x(toMin(t))); cross.setAttribute("x2", x(toMin(t))); cross.setAttribute("visibility", "visible");
+  const invs = INVESTORS.filter((i) => futSelected.has(i.key) && flow && flow[i.key] != null);
+  const tip = $("#fut-tip");
+  tip.innerHTML = `<b>${hhmm(t)}</b>` +
+    (bar ? `<br>KOSPI200 <b>${fmt(bar.c, 2)}</b>` : "") +
+    invs.map((i) => `<br><span style="color:${i.color}">${i.key}</span> <b>${signed(flow[i.key])}</b>억`).join("") +
+    (invs.length && flow.t !== t ? ` <span class="muted">(${hhmm(flow.t)})</span>` : "");
+  tip.hidden = false;
+  const left = e.clientX - rect.left;
+  tip.style.left = left > rect.width / 2 ? `${left - tip.offsetWidth - 12}px` : `${left + 12}px`;
+}
+
+// ------------------------------------------------------------ quote
+async function loadQuote(code = current.code) {
+  const box = $("#quote");
+  try {
+    const q = await api(`/api/quote/${encodeURIComponent(code)}`);
+    current = { code: q.code, quote: q };
+    const kv = (k, v) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
+    box.innerHTML = `
+      <div class="quote-head">
+        <span class="name">${esc(q.name)}</span><span class="muted">${esc(q.code)} ${esc(q.market)}</span>
+      </div>
+      <div class="quote-head">
+        <span class="price ${cls(q.change)}">${fmt(q.price)}</span>
+        <span class="${cls(q.change)}">${arrow(q.change)} ${fmt(Math.abs(q.change ?? 0))} (${signed(q.change_pct, 2)}%)</span>
+      </div>
+      <div class="quote-grid">
+        ${kv("전일종가", fmt(q.prev_close))}${kv("시가", fmt(q.open))}
+        ${kv("고가", `<span class="up">${fmt(q.high)}</span>`)}${kv("저가", `<span class="down">${fmt(q.low)}</span>`)}
+        ${kv("상한가", fmt(q.upper_limit))}${kv("하한가", fmt(q.lower_limit))}
+        ${kv("거래량", fmt(q.volume))}${kv("외국인비중", fmt(q.foreign_ratio, 2) + "%")}
+        ${kv("매도1호가", fmt(q.ask1))}${kv("매수1호가", fmt(q.bid1))}
+        ${kv("PER", fmt(q.per, 2))}${kv("PBR", fmt(q.pbr, 2))}
+        ${kv("250일 최고", fmt(q.high_250))}${kv("250일 최저", fmt(q.low_250))}
+      </div>`;
+    fillPriceForStock(q);
+    renderRule(q.buy_rule);
+    updateEstimate();
+    $("#pgm-stock-name").textContent = `${q.name} · IVU10450`;
+  } catch (e) { fail(box, e); $("#rule-box").innerHTML = ""; }
+  loadProgramStock();
+}
+
+function renderRule(rule) {
+  const box = $("#rule-box");
+  box.className = "rule-box " + (rule.allowed ? "ok" : "block");
+  box.textContent = (rule.allowed ? "매수 가능 · " : "매수 불가 · ") + rule.reason;
+  updateOrderButton();
+}
+
+// ------------------------------------------------------------ order form (지정가/시장가)
+let priceCode = null;   // 가격칸에 현재가를 채워 넣은 종목 (종목이 바뀔 때만 다시 채움)
+let power = null;       // 주문가능금액·보유수량
+
+// KRX 호가가격단위 (2023년 개편, 코스피·코스닥 공통) - 서버 trading.tick_size와 동일
+function tickSize(p) {
+  for (const [limit, tick] of [[2000, 1], [5000, 5], [20000, 10], [50000, 50], [200000, 100], [500000, 500]]) if (p < limit) return tick;
+  return 1000;
+}
+const side = () => document.querySelector("input[name=side]:checked").value;
+const otype = () => document.querySelector("input[name=otype]:checked").value;
+const readNum = (id) => parseInt(String($(id).value).replace(/[^\d]/g, ""), 10) || 0;
+const writeNum = (id, v) => { $(id).value = v ? Number(v).toLocaleString("ko-KR") : ""; };
+
+function priceProblem(p) {
+  const q = current.quote;
+  if (otype() !== "limit") return "";
+  if (!p) return "가격을 입력하세요";
+  if (p % tickSize(p)) return `호가단위(${fmt(tickSize(p))}원)에 맞지 않아요`;
+  if (q && q.upper_limit && p > q.upper_limit) return "상한가를 넘었어요";
+  if (q && q.lower_limit && p < q.lower_limit) return "하한가보다 낮아요";
+  return "";
+}
+
+function updateOrderButton() {
+  const s = side(), limit = otype() === "limit";
+  const blocked = s === "buy" && current.quote && !current.quote.buy_rule.allowed;
+  const bad = priceProblem(readNum("#price"));
+  const btn = $("#order-btn");
+  btn.disabled = !current.quote || blocked || !!bad || readNum("#qty") <= 0;
+  btn.textContent = blocked && s === "buy" ? "매수 제한" : `${limit ? "지정가" : "시장가"} ${s === "buy" ? "매수" : "매도"} 주문`;
+  btn.style.background = s === "buy" ? "var(--up)" : "var(--down)";
+  btn.style.color = "#fff";
+}
+
+function updateEstimate() {
+  const q = current.quote, n = readNum("#qty"), limit = otype() === "limit";
+  const p = limit ? readNum("#price") : q?.price;
+  $("#price-field").classList.toggle("disabled", !limit);
+  const bad = priceProblem(readNum("#price"));
+  $("#tick-hint").innerHTML = limit
+    ? (bad ? `<span class="up">${bad}</span>` : `호가단위 ${fmt(tickSize(readNum("#price") || q?.price || 0))}원${q?.upper_limit ? ` · 상한 ${fmt(q.upper_limit)} / 하한 ${fmt(q.lower_limit)}` : ""}`)
+    : "시장가: 현재가로 즉시 체결";
+  $("#est").textContent = q && p ? `예상금액 ${fmt(p * n)}원 (${q.name} ${fmt(n)}주 × ${fmt(p)}원)` : "";
+  if (power) {
+    const held = power.positions?.[current.code]?.qty || 0;
+    $("#power").textContent = side() === "buy" ? `주문가능 ${fmt(power.available)}원` : `보유 ${fmt(held)}주`;
+  }
+  updateOrderButton();
+}
+
+async function loadPower() {
+  try { power = await api("/api/buying-power"); updateEstimate(); } catch { /* 표시만 생략 */ }
+}
+
+function fillPriceForStock(q) {
+  $("#order-name").textContent = `${q.name} · 현재가 ${fmt(q.price)}원`;
+  if (priceCode !== q.code) {   // 새 종목을 고르면 가격칸을 현재가로 채움 (같은 종목 새로고침 때는 입력값 유지)
+    priceCode = q.code;
+    writeNum("#price", q.price);
+  }
+}
+
+async function loadProgramStock() {
+  const t = $("#program-stock");
+  try {
+    const rows = await api(`/api/program/stock/${current.code}`);
+    t.innerHTML = rows.length ? `<thead><tr><th>시간</th><th class="r">현재가</th><th class="r">등락률</th><th class="r">순매수</th><th class="r">증감</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr><td>${hhmm(r.time)}</td><td class="r">${fmt(r.price)}</td>
+        <td class="r ${cls(r.change_pct)}">${signed(r.change_pct, 2)}%</td>
+        <td class="r ${cls(r.net_buy)}">${signed(r.net_buy)}</td>
+        <td class="r ${cls(r.net_buy_delta)}">${signed(r.net_buy_delta)}</td></tr>`).join("") + "</tbody>"
+      : `<tbody><tr><td class="empty">데이터 없음</td></tr></tbody>`;
+  } catch (e) { fail(t, e); }
+}
+
+// ------------------------------------------------------------ orders
+async function loadOrders() {
+  try {
+    const orders = await api("/api/orders");
+    const STATUS = { filled: "체결", open: "미체결", rejected: "거절", cancelled: "취소" };
+    $("#orders").innerHTML = orders.length ? `<thead><tr><th>시각</th><th>종목</th><th>구분</th><th class="r">수량</th><th class="r">주문가</th><th class="r">체결가</th><th>상태</th><th>사유</th></tr></thead><tbody>` +
+      orders.map((o) => `<tr><td>${esc(o.ts.slice(5, 16))}</td><td>${esc(o.name)}</td>
+        <td class="${o.side === "buy" ? "up" : "down"}">${o.order_type === "limit" ? "지정" : "시장"} ${o.side === "buy" ? "매수" : "매도"}</td>
+        <td class="r">${fmt(o.qty)}</td><td class="r">${o.limit_price ? fmt(o.limit_price) : "-"}</td><td class="r">${o.status === "filled" ? fmt(o.price) : "-"}</td>
+        <td><span class="pill ${o.status}">${STATUS[o.status] || o.status}</span>
+          ${o.status === "open" ? `<button type="button" class="mini-btn" data-cancel="${o.id}">취소</button>` : ""}</td>
+        <td class="muted">${esc(o.reason)}</td></tr>`).join("") + "</tbody>"
+      : `<tbody><tr><td class="empty">주문 내역이 없습니다.</td></tr></tbody>`;
+  } catch (e) { fail($("#orders"), e); }
+}
+
+// ------------------------------------------------------------ events
+$("#quick").innerHTML = QUICK.map(([c, n]) => `<button type="button" data-code="${c}">${n}</button>`).join("");
+$("#quick").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-code]");
+  if (b) { $("#code").value = b.textContent; loadQuote(b.dataset.code); }
+});
+
+// 종목 검색: 한글 이름(또는 코드) 입력 → 자동완성 목록 → 선택
+let suggestItems = [], suggestIdx = -1, suggestTimer = null;
+function renderSuggest() {
+  const ul = $("#suggest"), input = $("#code");
+  if (!suggestItems.length) { ul.hidden = true; input.setAttribute("aria-expanded", "false"); return; }
+  ul.innerHTML = suggestItems.map((s, i) => s.none
+    ? `<li class="none">${esc(s.none)}</li>`
+    : `<li role="option" data-i="${i}" class="${i === suggestIdx ? "on" : ""}"><span>${esc(s.name)}</span><span class="c">${esc(s.code)}</span></li>`).join("");
+  ul.hidden = false; input.setAttribute("aria-expanded", "true");
+}
+function chooseStock(s) {
+  $("#code").value = s.name; suggestItems = []; suggestIdx = -1; renderSuggest();
+  loadQuote(s.code);
+}
+async function fetchSuggest(q) {
+  try { return await api(`/api/search?q=${encodeURIComponent(q)}`); } catch { return []; }
+}
+$("#code").addEventListener("input", () => {
+  clearTimeout(suggestTimer);
+  const q = $("#code").value.trim();
+  if (!q) { suggestItems = []; renderSuggest(); return; }
+  suggestTimer = setTimeout(async () => {
+    const items = await fetchSuggest(q);
+    if ($("#code").value.trim() !== q) return;  // 그 사이 입력이 바뀌었으면 무시
+    suggestItems = items.length ? items : [{ none: "찾는 종목이 없어요" }];
+    suggestIdx = items.length ? 0 : -1;
+    renderSuggest();
+  }, 150);
+});
+$("#code").addEventListener("keydown", (e) => {
+  const n = suggestItems.filter((s) => !s.none).length;
+  if (e.key === "ArrowDown" && n) { e.preventDefault(); suggestIdx = (suggestIdx + 1) % n; renderSuggest(); }
+  else if (e.key === "ArrowUp" && n) { e.preventDefault(); suggestIdx = (suggestIdx - 1 + n) % n; renderSuggest(); }
+  else if (e.key === "Escape") { suggestItems = []; renderSuggest(); }
+});
+$("#code").addEventListener("blur", () => setTimeout(() => { suggestItems = []; renderSuggest(); }, 150));
+$("#suggest").addEventListener("mousedown", (e) => {
+  const li = e.target.closest("li[data-i]");
+  if (li) { e.preventDefault(); chooseStock(suggestItems[+li.dataset.i]); }
+});
+$("#search").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = $("#code").value.trim();
+  if (!q) return;
+  if (suggestIdx >= 0 && suggestItems[suggestIdx] && !suggestItems[suggestIdx].none) return chooseStock(suggestItems[suggestIdx]);
+  const items = await fetchSuggest(q);
+  if (items.length) return chooseStock(items[0]);
+  suggestItems = [{ none: `'${q}' 종목을 찾지 못했어요` }]; suggestIdx = -1; renderSuggest();
+});
+window.addEventListener("resize", () => { drawFutures(); drawMinis(); });
+document.querySelectorAll("input[name=side], input[name=otype]").forEach((r) => r.addEventListener("change", updateEstimate));
+for (const id of ["#qty", "#price"]) {
+  $(id).addEventListener("input", updateEstimate);
+  $(id).addEventListener("blur", () => { writeNum(id, readNum(id)); updateEstimate(); });  // 쉼표 넣어 보기 좋게
+}
+$("#order-form").addEventListener("click", (e) => {
+  const b = e.target.closest("button.step");
+  if (!b) return;
+  const dir = +b.dataset.dir;
+  if (b.dataset.target === "qty") {
+    writeNum("#qty", Math.max(1, readNum("#qty") + dir));
+  } else {
+    const p = readNum("#price") || current.quote?.price || 0;
+    // 호가단위에 맞춰 한 칸 이동 (단위가 바뀌는 경계에서는 내려갈 가격 기준 단위 사용)
+    const aligned = Math.round(p / tickSize(p)) * tickSize(p);
+    writeNum("#price", Math.max(1, dir > 0 ? aligned + tickSize(aligned) : aligned - tickSize(aligned - 1)));
+  }
+  updateEstimate();
+});
+$("#use-current").addEventListener("click", () => { if (current.quote) { writeNum("#price", current.quote.price); updateEstimate(); } });
+$("#orders").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-cancel]");
+  if (!b || !confirm("이 미체결 주문을 취소할까요?")) return;
+  try { await api(`/api/orders/${b.dataset.cancel}/cancel`, { method: "POST" }); } catch (err) { alert(err.message); }
+  loadOrders(); loadPower();
+});
+
+$("#order-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const s = side(), limit = otype() === "limit";
+  const qty = readNum("#qty"), price = readNum("#price");
+  const msg = $("#order-msg");
+  if (!current.quote || qty <= 0 || (limit && priceProblem(price))) return;
+  const label = s === "buy" ? "매수" : "매도";
+  const how = limit ? `지정가 ${fmt(price)}원` : "시장가";
+  if (!confirm(`[모의매매] ${current.quote.name} ${fmt(qty)}주 ${how} ${label} 하시겠습니까?`)) return;
+  try {
+    const o = await api("/api/orders", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: current.code, side: s, qty, order_type: limit ? "limit" : "market", price: limit ? price : null }),
+    });
+    msg.className = "order-msg " + (o.status === "rejected" ? "bad" : "ok");
+    msg.textContent = o.status === "filled" ? `${label} 체결: ${o.name} ${fmt(o.qty)}주 @ ${fmt(o.price)}원`
+      : o.status === "open" ? `미체결 접수: ${o.name} ${fmt(o.qty)}주 ${how} ${label} · 가격이 닿으면 체결돼요`
+      : `주문 거절: ${o.reason}`;
+    if (o.rule) renderRule(o.rule);
+  } catch (err) {
+    msg.className = "order-msg bad"; msg.textContent = err.message;
+  }
+  loadOrders(); loadPower();
+});
+
+// ------------------------------------------------------------ boot
+if (new URLSearchParams(location.search).has("report") || window.__SNAPSHOT__) document.body.classList.add("report");
+if (window.__SNAPSHOT__) {
+  // 텔레그램으로 보낸 스냅샷 파일: 서버 없이 내장 데이터로 동작
+  const b = $("#snapshot-banner");
+  b.textContent = `스냅샷 · ${window.__SNAPSHOT_TIME__} 기준 데이터입니다 (실시간 아님)`
+    + (window.__SNAPSHOT_NOTE__ ? ` · ${window.__SNAPSHOT_NOTE__}` : "");
+  b.hidden = false;
+}
+function refreshFast() { loadStatus().catch(() => {}); loadQuote(); loadMarket(); loadFutures(); loadOrders(); loadPower(); }
+function refreshSlow() { loadMacro(); loadIntraday(); loadThemes(); loadTopValue(); }
+refreshFast(); refreshSlow();
+setInterval(refreshFast, 15000);
+setInterval(refreshSlow, 60000);
+
+</script>
+</body>
+</html>
