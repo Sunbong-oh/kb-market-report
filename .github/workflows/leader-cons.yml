@@ -3,7 +3,7 @@ name: 주도주 점검 · 실적 추정치 받기 (회사 PC)
 # FnGuide(WiseReport) 연간 영업이익 컨센서스는 GitHub 서버(해외 IP)에서 응답하지 않는다(2026-12-22 확인).
 # 그래서 회사 PC 실행기(한국 IP)에서 받아 leader-cons 브랜치 cons_pc.json 에 덮어쓰고,
 # 끝나면 주도주 점검(leader-screen.yml, GitHub 서버)을 텔레그램 없이 다시 돌려 홈페이지 숫자를 바로 갱신한다.
-#   - 관심 종목·새 정배열 종목: 하루 지나면 다시 받는다 / 나머지: 3일 지난 것부터 한 번에 최대 1,500종목
+#   - 관심 종목·새 정배열 종목: 하루 지나면 다시 받는다 / 나머지: 3일 지난 것부터 한 번에 최대 2,000종목
 #   - PC 가 꺼져 있거나 장중 수급 작업이 쓰는 중이면 대기했다가 PC 가 비면 돈다 (대기 중인 실행은 하나만 남는다).
 on:
   schedule:
@@ -50,7 +50,7 @@ jobs:
 
       - name: 실적 추정치 받기
         shell: bash
-        run: python leader_screen.py --cons-only --cons-budget 1500
+        run: python leader_screen.py --cons-only --cons-budget 2000
 
       - name: leader-cons 브랜치에 올리기
         shell: bash

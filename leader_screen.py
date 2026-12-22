@@ -7,7 +7,8 @@
   ④ 시간     정배열 완성 뒤 1년 차에 가속, 상승 국면의 95% 이상이 정배열 후 2년(104주) 안에 끝남
 
 후보 등급
-  후보        최근 MAX_NEW_WEEKS주 안에 정배열 완성 + 내년 델타 플러스 + 업종 순위 Top 10
+  후보        정배열 후 CAND_WEEKS주(1년) 안 + 내년 델타 플러스 + 업종 또는 테마 순위 Top 10
+              (최근 MAX_NEW_WEEKS주 안에 정배열이 된 종목은 '새 정배열'로 따로 표시)
   섹터 대기   정배열 + 내년 델타 플러스, 업종은 아직 Top 10 밖
   델타 경고   정배열이지만 내년 델타 마이너스 (주도주 조건 미달)
   실적 미확인 컨센서스가 없어 델타를 계산할 수 없음
@@ -22,6 +23,8 @@
   주봉          네이버 차트 (fchart.stock.naver.com/sise.nhn, timeframe=week)
   연간 컨센서스   FnGuide(WiseReport navercomp) 연간 재무 — 2년 앞까지. 실패하면 네이버(1년 앞까지)
 업종 순위는 원자료의 한스델타 자체 분류(HDIC/FICS)가 아니라 네이버 79개 업종의 52주 수익률 중앙값 순위로 근사한다.
+네이버 업종은 넓어서 보안주가 소프트웨어·IT서비스·통신장비·상업서비스로 흩어진다 → 네이버 테마(약 260개, 예: 보안주(정보))의
+52주 수익률 중앙값 순위도 매겨, 업종 또는 테마 중 하나가 Top 10 이면 섹터 조건을 채운 것으로 본다 (2026-12-22 사용자 지적).
 
 실행: python leader_screen.py [--no-send] [--no-publish] [--limit 200]
   금요일 장 마감 뒤 돌려야 마지막 주봉이 완성된다(leader-screen.yml 이 평일 16:20 KST 에 돌리고 텔레그램은 금요일만).
@@ -58,10 +61,13 @@ API = "https://m.stock.naver.com/api"
 CHART = "https://fchart.stock.naver.com/sise.nhn?symbol={}&timeframe=week&count=120&requestType=0"
 WISE = "https://navercomp.wisereport.co.kr/v2/company/"
 
-MIN_CAP = 1000          # 억원. 이보다 작은 종목은 뺀다
+MIN_CAP = 500           # 억원. 이보다 작은 종목은 뺀다 (2026-12-22 1000→500: 한국전자인증 등 중소형 보안주 포함)
 MAX_NEW_WEEKS = 4       # 정배열 완성 뒤 이 주수 안이면 '새 정배열'
+CAND_WEEKS = 52         # 원자료: 주도주의 공세는 정배열 형성 이후 1년 차에 가속 → 후보는 정배열 1년 안
+MIN_THEME_STOCKS = 5    # 테마 순위를 매길 최소 종목 수
 TOP_SECTOR = 10         # 업종 순위 기준
 MIN_SECTOR_STOCKS = 4   # 업종 순위를 매길 최소 종목 수 (시총 기준 통과 종목)
+RANK_MIN_CAP = 1000     # 억원. 업종 순위는 예전처럼 시총 1,000억 이상으로만 매긴다 (소형주가 섞여 순위가 흔들리지 않게)
 MAX_LIST = 12           # 등급별로 메시지에 싣는 최대 종목 수
 TG_LIMIT = 3900
 CONS_FRESH_DAYS = 3     # 후보·관심 종목 컨센서스는 이 날수보다 오래되면 다시 받는다
@@ -119,6 +125,55 @@ def universe(min_cap: float = MIN_CAP) -> list[dict]:
                 break
             page += 1
     return sorted(out.values(), key=lambda x: -x["cap"])
+
+
+def themes() -> dict[str, list[str]]:
+    """네이버 테마 {종목코드: [테마 이름, ...]}. 실패하면 빈 dict (테마 순위 없이 업종 순위만 쓴다)."""
+    out: dict[str, list[str]] = {}
+    try:
+        groups, page = [], 1
+        while True:
+            g = naver(f"/stocks/theme?page={page}&pageSize=100").get("groups") or []
+            groups += g
+            if len(g) < 100:
+                break
+            page += 1
+
+        def members(g: dict) -> tuple[str, list[str]]:
+            codes, p = [], 1
+            while True:
+                s = naver(f"/stocks/theme/{g['no']}?page={p}&pageSize=100").get("stocks") or []
+                codes += [x["itemCode"] for x in s if x.get("stockEndType") == "stock"]
+                if len(s) < 100:
+                    return g["name"], codes
+                p += 1
+
+        with ThreadPoolExecutor(6) as ex:
+            for name, codes in ex.map(members, groups):
+                for c in codes:
+                    out.setdefault(c, []).append(name)
+    except Exception as e:
+        print("  테마 받기 실패:", type(e).__name__, e, flush=True)
+    return out
+
+
+def theme_ranks(rows: list[dict]) -> dict[str, dict]:
+    """테마별 52주 수익률 중앙값 순위. rows 에 r['themes'] 가 있어야 한다."""
+    by: dict[str, list[dict]] = {}
+    for r in rows:
+        for th in r.get("themes") or []:
+            by.setdefault(th, []).append(r)
+    stats = [{"theme": s, "n": len(v), "med": statistics.median(x["sig"]["ret52"] for x in v),
+              "bull": sum(x["sig"]["bull"] for x in v)} for s, v in by.items() if len(v) >= MIN_THEME_STOCKS]
+    stats.sort(key=lambda x: -x["med"])
+    for i, s in enumerate(stats, 1):
+        s["rank"] = i
+    return {s["theme"]: s for s in stats}
+
+
+def best_theme(r: dict, tr: dict[str, dict]) -> dict | None:
+    v = [tr[t] for t in r.get("themes") or [] if t in tr]
+    return min(v, key=lambda x: x["rank"]) if v else None
 
 
 def weekly(code: str) -> tuple[list[str], list[float]]:
@@ -269,12 +324,12 @@ def sector_ranks(rows: list[dict]) -> dict[str, dict]:
 def grade(r: dict, year: int) -> str:
     """후보 등급. year = 올해. '내년' 델타 = year+1 의 델타."""
     d = r.get("d_next")
-    rank = (r.get("srank") or {}).get("rank")
+    ranks = [x.get("rank") for x in (r.get("srank"), r.get("trank")) if x]
     if d is None:
         return "실적 미확인"
     if d < 0:
         return "델타 경고"
-    if rank is not None and rank <= TOP_SECTOR:
+    if any(k is not None and k <= TOP_SECTOR for k in ranks):
         return "후보"
     return "섹터 대기"
 
@@ -426,9 +481,15 @@ def scan(limit: int | None = None) -> dict:
         rows = list(ex.map(work, uni))
     short = {r["code"]: r for r in rows if r.get("short")}
     rows = [r for r in rows if r.get("sig")]
-    ranks = sector_ranks([r for r in rows if r["cap"] >= MIN_CAP])
+    ranks = sector_ranks([r for r in rows if r["cap"] >= RANK_MIN_CAP])
+    th = themes()
     for r in rows:
         r["srank"] = ranks.get(r["sector"])
+        r["themes"] = th.get(r["code"], [])
+    tranks = theme_ranks([r for r in rows if r["cap"] >= MIN_CAP])
+    for r in rows:
+        r["trank"] = best_theme(r, tranks)
+    print(f"테마 {len(tranks)}개 순위 (종목 {MIN_THEME_STOCKS}개 이상)", flush=True)
 
     year = now().year
     today = now().date()
@@ -441,7 +502,7 @@ def scan(limit: int | None = None) -> dict:
         except (KeyError, ValueError):
             return 9999
 
-    must = [r for r in rows if ((r["sig"]["bull"] and r["sig"]["bull_weeks"] <= MAX_NEW_WEEKS) or r["code"] in wcodes)
+    must = [r for r in rows if ((r["sig"]["bull"] and r["sig"]["bull_weeks"] <= CAND_WEEKS) or r["code"] in wcodes)
             and age(r["code"]) >= CONS_FRESH_DAYS]
     mset = {r["code"] for r in must}
     rest = sorted((r for r in rows if r["code"] not in mset and age(r["code"]) >= CONS_STALE_DAYS),
@@ -458,7 +519,7 @@ def scan(limit: int | None = None) -> dict:
         r["turn_next"] = turn(op, year + 1)
     save_cons(cache)
     print(f"끝 ({time.time() - t0:.0f}초)", flush=True)
-    return {"rows": rows, "ranks": ranks, "watch": watch, "year": year, "short": short}
+    return {"rows": rows, "ranks": ranks, "tranks": tranks, "watch": watch, "year": year, "short": short}
 
 
 def pct(v: float | None, p: bool = False) -> str:
@@ -468,11 +529,14 @@ def pct(v: float | None, p: bool = False) -> str:
 
 
 def line(r: dict, year: int) -> str:
-    s, sr = r["sig"], r.get("srank") or {}
+    s, sr, tr = r["sig"], r.get("srank") or {}, r.get("trank") or {}
     rank = f"{r['sector']} {sr['rank']}위" if sr else f"{r['sector']} 순위 없음"
+    if tr:
+        rank += f" · 테마 {tr['theme']} {tr['rank']}위"
+    new = "🆕 " if s["bull_weeks"] <= MAX_NEW_WEEKS else ""
     d = pct(r.get("d_next"), True) if r.get("d_next") is not None else ("흑자 전환" if r.get("turn_next") else "-")
     warn = f" · 과열({s['stretch']:.2f}배)" if s["stretch"] >= 1.5 else ""
-    return (f"- {r['name']}({r['code']}) {s['close']:,.0f}원 · 정배열 {s['bull_weeks']}주 · "
+    return (f"- {new}{r['name']}({r['code']}) {s['close']:,.0f}원 · 정배열 {s['bull_weeks']}주 · "
             f"{year + 1}E 델타 {d} · {rank} · 52주 {pct(s['ret52'])}{warn}")
 
 
@@ -495,17 +559,22 @@ def compose(res: dict, prev: dict) -> tuple[str, dict]:
         mv = "신규" if p is None or p > TOP_SECTOR else ("−" if p == s["rank"] else f"{p}→")
         L.append(f"{s['rank']:>2}. {s['sector']} {s['med']:+.0f}% · 정배열 {s['bull']}/{s['n']} ({mv})")
     L.append("")
+    ttop = sorted((res.get("tranks") or {}).values(), key=lambda x: x["rank"])[:TOP_SECTOR]
+    if ttop:
+        L.append(f"■ 테마 52주 수익률 Top {TOP_SECTOR} (네이버 테마 중앙값, 종목 {MIN_THEME_STOCKS}개 이상)")
+        L += [f"{s['rank']:>2}. {s['theme']} {s['med']:+.0f}% · 정배열 {s['bull']}/{s['n']}" for s in ttop]
+        L.append("")
 
-    # 2) 새 정배열 후보
-    fresh = [r for r in rows if r["sig"]["bull"] and r["sig"]["bull_weeks"] <= MAX_NEW_WEEKS and r["cap"] >= MIN_CAP]
+    # 2) 정배열 1년 안 후보 (원자료 기준 구간). 최근 4주 안에 정배열이 된 종목은 🆕
+    fresh = [r for r in rows if r["sig"]["bull"] and r["sig"]["bull_weeks"] <= CAND_WEEKS and r["cap"] >= MIN_CAP]
     groups: dict[str, list[dict]] = {}
     for r in fresh:
         groups.setdefault(grade(r, year), []).append(r)
-    order = [("후보", "정배열 + 내년 델타 플러스 + 업종 Top 10"),
-             ("섹터 대기", "정배열 + 내년 델타 플러스, 업종 Top 10 밖"),
+    order = [("후보", "정배열 + 내년 델타 플러스 + 업종·테마 Top 10"),
+             ("섹터 대기", "정배열 + 내년 델타 플러스, 업종·테마 Top 10 밖"),
              ("델타 경고", "정배열이지만 내년 증가율이 꺾임"),
              ("실적 미확인", "컨센서스 없음")]
-    L.append(f"■ 최근 {MAX_NEW_WEEKS}주 새 정배열 (시총 {MIN_CAP:,}억 이상, {len(fresh)}종목)")
+    L.append(f"■ 정배열 1년 안 (시총 {MIN_CAP:,}억 이상, {len(fresh)}종목, 🆕 = 최근 {MAX_NEW_WEEKS}주 새 정배열)")
     for g, why in order:
         v = groups.get(g, [])
         if not v:
@@ -549,7 +618,7 @@ def compose(res: dict, prev: dict) -> tuple[str, dict]:
                      + (f" · 이번 주: {', '.join(new)}" if new else ""))
         L.append("")
 
-    L.append("규칙: 후보 = 정배열 완성 + 내년 델타 플러스 + 업종 Top 10 (정배열 후 1년 이내). "
+    L.append("규칙: 후보 = 정배열 + 내년 델타 플러스 + 업종 또는 테마 Top 10 (정배열 후 1년 이내). "
              "탈락 = 델타 음전환·정배열 2년(공세종말점 접근) → 4-13주 DC(경고) → 4-26주 DC(확정). 모두 원자료 기준.")
     L.append(f"출처: 네이버 증권 주봉·업종, FnGuide 컨센서스({now():%Y-%m-%d %H:%M} 조회). "
              "판정 틀: 한규범 「주도주 사이클로 읽는 2027년 투자전략」. 업종 순위는 네이버 업종으로 근사. "
@@ -598,7 +667,7 @@ def export(res: dict, state: dict) -> dict:
     for r in rows:
         s = r["sig"]
         lv, msg = stage(s, r.get("d_next"))
-        fresh = s["bull"] and s["bull_weeks"] <= MAX_NEW_WEEKS
+        fresh = s["bull"] and s["bull_weeks"] <= CAND_WEEKS
         out_rows.append({
             "c": r["code"], "n": r["name"], "s": r["sector"], "cap": round(r["cap"]), "px": s["close"],
             "bull": s["bull"], "bw": s["bull_weeks"], "bs": s["bull_start"],
@@ -612,6 +681,8 @@ def export(res: dict, state: dict) -> dict:
             "op": {str(k): v for k, v in sorted((r.get("op") or {}).items()) if year - 2 <= k <= year + 2},
             "gr": grade(r, year) if s["bull"] else None, "fresh": fresh,
             "lv": lv, "msg": msg, "rk": (r.get("srank") or {}).get("rank"),
+            "tk": (r.get("trank") or {}).get("rank"), "tn2": (r.get("trank") or {}).get("theme"),
+            "nw": s["bull"] and s["bull_weeks"] <= MAX_NEW_WEEKS,
             "d1": r["_d"][-1], "cl": [round(v) for v in r["_c"]],
         })
     short = [{"c": c, "n": r["name"], "s": r.get("sector", ""), "d1": r["_d"][-1], "cl": [round(v) for v in r["_c"]],
@@ -619,7 +690,10 @@ def export(res: dict, state: dict) -> dict:
              for c, r in (res.get("short") or {}).items()]
     return {
         "made": now().strftime("%Y-%m-%d %H:%M"), "date": state["date"], "partial": is_partial(state["date"]), "year": year,
-        "rule": {"min_cap": MIN_CAP, "new_weeks": MAX_NEW_WEEKS, "top": TOP_SECTOR, "min_sector": MIN_SECTOR_STOCKS},
+        "rule": {"min_cap": MIN_CAP, "new_weeks": MAX_NEW_WEEKS, "cand_weeks": CAND_WEEKS, "top": TOP_SECTOR,
+                 "min_sector": MIN_SECTOR_STOCKS, "min_theme": MIN_THEME_STOCKS},
+        "tranks": sorted(({"s": s["theme"], "n": s["n"], "med": round(s["med"], 1), "bull": s["bull"], "rank": s["rank"]}
+                          for s in (res.get("tranks") or {}).values()), key=lambda x: x["rank"]),
         "ranks": sorted(({"s": s["sector"], "n": s["n"], "med": round(s["med"], 1), "bull": s["bull"], "rank": s["rank"],
                           "prev": (state.get("prev_ranks") or {}).get(s["sector"])} for s in res["ranks"].values()),
                         key=lambda x: x["rank"]),
@@ -661,7 +735,7 @@ def main() -> int:
     ap.add_argument("--no-publish", action="store_true", help="결과를 커밋·푸시하지 않는다")
     ap.add_argument("--limit", type=int, help="시총 상위 N종목만 (시험용)")
     ap.add_argument("--cons-only", action="store_true", help="컨센서스 캐시(cons_pc.json)만 채운다 (회사 PC 실행기)")
-    ap.add_argument("--cons-budget", type=int, default=1500, help="--cons-only 한 번에 받을 최대 종목 수")
+    ap.add_argument("--cons-budget", type=int, default=2000, help="--cons-only 한 번에 받을 최대 종목 수")
     a = ap.parse_args()
     if a.cons_only:
         return cons_only(a.cons_budget)
