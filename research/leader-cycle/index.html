@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>주도주 사이클 점검: 보안 3종목과 SK하이닉스</title>
+<meta name="claude:search" content="주도주 사이클의 네 가지 신호(정배열 경과 시간, 실적 델타, 4-26주 데드크로스, 섹터 순위)로 안랩·지니언스·파이오링크를 판정하고 SK하이닉스가 주도주에서 탈락한 과정을 정리한 리서치 보고서. 노란색과 진회색의 증권사 리서치 양식으로 표지 KEY DATA, 종목별 주봉 차트, 손절 사다리, 주도주 후보 체크리스트, 고지사항을 담았다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--y:#F2A900;--g:#3D3A35;
+--bg:light-dark(#FAF8F3,#1E1C19);--pg:light-dark(#FFFFFF,#2A2824);--ink:light-dark(#2B2925,#EDE9E1);--sub:light-dark(#6E6960,#B3ADA2);
+--line:light-dark(#E4DED2,#45413B);--soft:light-dark(#FBF3DC,#3A3322);--red:light-dark(#C8361E,#FF7A62);--blue:light-dark(#2F6DB5,#7FB0F0);--ok:light-dark(#2E7D4F,#6FCF97)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+nav{position:sticky;top:0;z-index:5;background:var(--g);display:flex;gap:4px;overflow-x:auto;padding:0 16px}
+nav a{flex:none;color:#F4F0E6;text-decoration:none;font-size:14px;padding:12px 10px;border-bottom:3px solid transparent}
+nav a:hover,nav a:focus-visible{border-color:var(--y);outline:none}
+@media(max-width:900px){nav{position:static}}
+.pg{max-width:1160px;margin:24px auto;background:var(--pg);border-top:8px solid var(--y);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.in{padding:36px 40px 20px}
+@media(max-width:600px){.in{padding:24px 18px 14px}.pg{margin:12px 8px}}
+.ft{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);margin:0 40px;padding:12px 0 16px;font-size:13px;color:var(--sub)}
+@media(max-width:600px){.ft{margin:0 18px;flex-direction:column;gap:2px}}
+.ft b{color:var(--g);background:var(--y);padding:0 8px;border-radius:2px;color:#2B2925}
+.tag{display:inline-block;font-size:13px;font-weight:700;color:#2B2925;background:var(--y);padding:2px 10px;border-radius:2px}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.12;margin:14px 0 10px;font-weight:900;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.2;margin:10px 0 8px;font-weight:900;letter-spacing:-.01em}
+h3{font-size:18px;margin:22px 0 8px}
+.lead{font-size:17px;color:var(--sub);margin:0 0 18px}
+.cover{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:0}
+@media(max-width:820px){.cover{grid-template-columns:minmax(0,1fr)}}
+.cover .in{padding-bottom:30px}
+.kd{background:var(--g);color:#F4F0E6;padding:30px 28px}
+.kd h4{margin:0 0 12px;font-size:15px;color:var(--y);font-weight:900;letter-spacing:.04em}
+.kd dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px}
+.kd dt{color:#CFC8BA}.kd dd{margin:0;text-align:end;font-weight:500}
+.kd hr{border:0;border-top:1px solid #5A564F;margin:14px 0}
+.kd .st{font-size:13px;color:#CFC8BA;margin-top:12px}
+.big{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0 6px}
+@media(max-width:700px){.big{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.big div{border-top:3px solid var(--g);padding-top:8px}
+.big b{display:block;font-size:15px}.big span{font-size:22px;font-weight:900}
+.big small{display:block;color:var(--sub);font-size:13px}
+.v-on{color:var(--ok)}.v-warn{color:#C98A00}.v-off{color:var(--red)}
+ul.pts{padding-left:18px;margin:8px 0}ul.pts li{margin:5px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0}
+th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:center;vertical-align:middle}
+thead th{background:var(--g);color:#F4F0E6;font-weight:500;font-size:14px}
+tbody th{text-align:start;font-weight:700;background:var(--soft)}
+td.l{text-align:start}
+.num{font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.ch{margin:0}.ch svg{width:100%;height:auto;display:block;background:light-dark(#FDFBF6,#24221E);border:1px solid var(--line)}
+.ch figcaption{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--sub);margin-top:6px}
+.ch i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px}
+.gr{stroke:var(--line);stroke-width:1}.ax{font-size:12px;fill:var(--sub)}
+.ma{fill:none;stroke-width:1.6}.px{fill:none;stroke:var(--ink);stroke-width:2.2}
+.mk{stroke:var(--ok);stroke-dasharray:4 3;stroke-width:1.4}.mkr{stroke:var(--red);stroke-dasharray:4 3;stroke-width:1.4}
+.ml{font-size:12px;font-weight:700}.mkt{fill:var(--ok)}.mkrt{fill:var(--red)}
+.sig{display:grid;gap:8px}
+.sig div{border:1px solid var(--line);border-left:5px solid var(--line);padding:9px 12px}
+.sig div.on{border-left-color:var(--ok)}.sig div.warn{border-left-color:var(--y)}.sig div.off{border-left-color:var(--red)}
+.sig small{display:block;font-size:13px;color:var(--sub)}
+.sig b{font-size:17px}
+.verdict{background:var(--g);color:#F4F0E6;padding:14px 16px;margin-top:8px}
+.verdict small{color:var(--y);font-weight:700;font-size:13px;display:block}
+.verdict b{font-size:20px;display:block;margin:2px 0}
+.verdict p{margin:0;font-size:14px;color:#DDD6C8}
+.note{background:var(--soft);border-left:5px solid var(--y);padding:12px 16px;margin:16px 0;font-size:15px}
+.stop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:14px 0}
+@media(max-width:760px){.stop{grid-template-columns:minmax(0,1fr)}}
+.stop div{padding:14px 14px 12px;border:1px solid var(--line);margin:-1px 0 0 -1px}
+.stop div:nth-child(1){background:light-dark(#FFF7E0,#3A3322)}
+.stop div:nth-child(2){background:light-dark(#FDEBC4,#47391C)}
+.stop div:nth-child(3){background:light-dark(#F7D6B8,#4D3020)}
+.stop div:nth-child(4){background:light-dark(#EFC2B6,#542A22)}
+.stop small{font-weight:700;color:var(--sub);font-size:13px}.stop b{display:block;font-size:17px;margin:2px 0 4px}
+.stop p{margin:0;font-size:14px}
+.tl{list-style:none;padding:0;margin:10px 0;border-left:3px solid var(--g)}
+.tl li{position:relative;padding:4px 0 10px 18px}
+.tl li::before{content:"";position:absolute;left:-8px;top:10px;width:13px;height:13px;border-radius:50%;background:var(--pg);border:3px solid var(--g)}
+.tl li.r::before{border-color:var(--red)}.tl li.gn::before{border-color:var(--ok)}
+.tl b{display:inline-block;min-width:92px}
+.bars{display:grid;gap:5px;margin:10px 0}
+.bars div{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px}
+.bars span.b{height:14px;background:var(--y);display:block}
+.bars span.b.n{background:var(--sub)}
+.bars em{font-style:normal;text-align:end;font-variant-numeric:tabular-nums}
+.disc{font-size:13.5px;color:var(--sub);line-height:1.7}
+.disc h3{color:var(--ink)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td,.stack th{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sub)}.stack td:empty{display:none}.stack tbody th{padding-inline-start:0;background:none;font-size:15px}}
+@media print{nav{display:none}.pg{break-after:page;box-shadow:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="scroll" aria-label="목차">
+<a href="#cover">표지</a><a href="#rules">판정 기준</a><a href="#ahnlab">안랩</a><a href="#genians">지니언스</a><a href="#piolink">파이오링크</a><a href="#skhynix">SK하이닉스</a><a href="#playbook">손절·후보 찾기</a><a href="#disclaimer">고지사항</a>
+</nav>
+
+<!-- 1. 표지 -->
+<section class="pg" id="cover">
+<div class="cover">
+<div class="in">
+<span class="tag">주도주 사이클 점검 · 2026.12.21</span>
+<h1>안랩은 '후보', 지니언스는 델타 경고, SK하이닉스는 '탈락'</h1>
+<p class="lead">한규범 「주도주 사이클로 읽는 2027년 투자전략」(2026.12.15)의 네 가지 신호(시간·실적 델타·4-26주 데드크로스·섹터 순위)를 안랩·지니언스·파이오링크와 SK하이닉스에 그대로 적용했습니다.</p>
+<div class="big">
+<div><b>안랩</b><span class="v-on">후보</span><small>신호 3개 켜짐, 섹터 확인 대기</small></div>
+<div><b>지니언스</b><span class="v-warn">델타 경고</span><small>정배열이지만 27E 델타 −50%p</small></div>
+<div><b>파이오링크</b><span class="v-warn">관찰</span><small>정배열 1주차, 추정치 없음</small></div>
+<div><b>SK하이닉스</b><span class="v-off">탈락</span><small>신호 3개가 모두 종료 쪽</small></div>
+</div>
+<ul class="pts">
+<li><b>안랩</b>: 정배열 완성 8주차, 이익 증가율이 20%→28%→38%로 해마다 빨라집니다(27E 델타 +10.7%p). 남은 조건은 섹터 순위 Top 10 진입뿐입니다.</li>
+<li><b>지니언스</b>: 올해 이익이 74% 늘지만 내년 증가율은 25%로 꺾입니다. 팔로알토와 같은 '개별 강세 · 델타 경고' 유형입니다.</li>
+<li><b>SK하이닉스</b>: 2027년 영업이익이 463조원으로 더 늘어도 증가율이 503%에서 63%로 꺾입니다(델타 −441%p). 4-26주 데드크로스는 8/21에 확정됐고, 한국 반도체 섹터는 12월에 1위를 내줬습니다.</li>
+<li>주도업종 정배열 84건 가운데 10~12월에 나온 것은 2건뿐입니다. 보안주가 진짜 주도주라면 <b>2027년 1~6월</b>에 섹터 순위로 확인돼야 합니다.</li>
+</ul>
+</div>
+<aside class="kd" aria-label="KEY DATA">
+<h4>KEY DATA</h4>
+<dl class="num">
+<dt>기준일</dt><dd>2026.12.21 종가</dd>
+<dt>안랩 (053800)</dt><dd>333,000원</dd>
+<dt>지니언스 (263860)</dt><dd>61,900원</dd>
+<dt>파이오링크 (170790)</dt><dd>22,250원</dd>
+<dt>SK하이닉스 (000660)</dt><dd>1,247,000원</dd>
+</dl>
+<hr>
+<dl class="num">
+<dt>1년 수익률 안랩</dt><dd>+429%</dd>
+<dt>지니언스</dt><dd>+228%</dd>
+<dt>파이오링크</dt><dd>+149%</dd>
+<dt>SK하이닉스</dt><dd>+108%</dd>
+<dt>SK하이닉스 고점 대비</dt><dd>−58%</dd>
+</dl>
+<hr>
+<dl class="num">
+<dt>코스피 고점 대비</dt><dd>−44%</dd>
+<dt>코스닥 1년</dt><dd>−17%</dd>
+<dt>보안 17종목 중 정배열</dt><dd>9종목</dd>
+</dl>
+<p class="st">이동평균은 주봉 종가 4·13·26·52주 단순평균. 12/21 주봉은 월요일 하루치입니다.</p>
+</aside>
+</div>
+<div class="ft"><span>자료: 네이버 금융 주봉, FnGuide 컨센서스(WiseReport, 2026.12.21 조회), 각 사 공시, 한규범(2026.12.15)</span><b>1</b></div>
+</section>
+
+<!-- 2. 판정 기준 -->
+<section class="pg" id="rules">
+<div class="in">
+<span class="tag">판정 기준</span>
+<h2>시작을 알려준 네 가지가 끝도 알려줍니다</h2>
+<p class="lead">주도주 후보는 세 신호가 한꺼번에 켜지는 곳이고, 주도주 탈락은 같은 세 신호가 차례로 꺼지는 것입니다. 시간은 확률을 알려줍니다.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>신호</th><th>무엇을 보나</th><th>후보 조건 (켜짐)</th><th>탈락 조건 (꺼짐)</th></tr></thead>
+<tbody>
+<tr><th>① 정배열</th><td class="l">주봉 4·13·26·52주 이동평균의 순서</td><td class="l">4 &gt; 13 &gt; 26 &gt; 52주 순서로 정렬 완성</td><td class="l">4-13주 데드크로스 = 경고, 4-26주 데드크로스 = 확정</td></tr>
+<tr><th>② 실적 델타</th><td class="l">영업이익 증가율의 전년 대비 변화(%p)</td><td class="l">내년 증가율이 올해보다 빠름 (델타 플러스)</td><td class="l">내년 증가율이 꺾임 (델타 마이너스). 이익 규모는 늘어도 해당</td></tr>
+<tr><th>③ 섹터 순위</th><td class="l">업종 12개월 수익률 순위(랭크테이블)</td><td class="l">Top 10 진입, 기존 1위 업종을 끌어내릴 만큼</td><td class="l">순위 하락, 다른 업종에 1위를 내줌</td></tr>
+<tr><th>④ 시간</th><td class="l">정배열 완성 후 경과 기간</td><td class="l">정배열 후 1년이 지나지 않음</td><td class="l">2년(104주) 안에 95%가 끝남. 최근 국내 주도업종은 9~24개월</td></tr>
+</tbody>
+</table>
+</div>
+<h3>네 종목 판정 요약</h3>
+<div class="scroll">
+<table class="stack num">
+<thead><tr><th>종목</th><th>시간 (정배열 후)</th><th>실적 델타 27E</th><th>4-26주 데드크로스</th><th>섹터</th><th>판정</th></tr></thead>
+<tbody>
+<tr><th>안랩</th><td>8주 (10/30~)</td><td class="v-on">+10.7%p</td><td class="v-on">정배열 유지</td><td class="v-warn">IT솔루션 31위(12/11) · 보안주 동반 강세</td><td class="v-on"><b>후보</b></td></tr>
+<tr><th>지니언스</th><td>6주 (11/13~)</td><td class="v-off">−49.7%p</td><td class="v-on">정배열 유지</td><td class="v-warn">보안주 동반 강세</td><td class="v-warn"><b>개별 강세 · 델타 경고</b></td></tr>
+<tr><th>파이오링크</th><td>1주 (12/18~)</td><td>추정치 없음</td><td class="v-on">정배열 막 완성</td><td class="v-warn">보안주 동반 강세</td><td class="v-warn"><b>관찰</b></td></tr>
+<tr><th>SK하이닉스</th><td>13개월 만에 고점 (25/5~26/6)</td><td class="v-off">−440.6%p</td><td class="v-off">8/21 확정</td><td class="v-off">한국 1위→2위, 미국 1위→35위</td><td class="v-off"><b>탈락</b></td></tr>
+</tbody>
+</table>
+</div>
+<p class="disc">섹터 순위는 한스델타 자체 업종분류(국내 HDIC/FICS)라 그대로 다시 계산할 수 없습니다. 안랩의 31위는 강연자료(12/11 기준) 숫자이고, 지니언스·파이오링크는 보안 17종목의 동반 상승 여부로 대신 봤습니다.</p>
+</div>
+<div class="ft"><span>자료: 한규범 「주도주 사이클로 읽는 2027년 투자전략」(2026.12.15), 네이버 금융, FnGuide</span><b>2</b></div>
+</section>
+
+<!-- 3. 안랩 -->
+<section class="pg" id="ahnlab">
+<div class="in">
+<span class="tag">종목 판정 ① · 안랩 053800</span>
+<h2>안랩: 신호 3개가 켜졌고, 섹터만 남았습니다</h2>
+<p class="lead">금융권·공공기관 해킹 사고가 잇따르며 11월 말부터 보안주가 함께 올랐습니다. 안랩은 정배열 8주차에 이익 증가율이 해마다 빨라지는, 네 종목 가운데 유일한 '델타 플러스' 종목입니다.</p>
+<div class="two">
+<div>
+<figure class="ch"><svg viewBox="0 0 760 300" role="img" aria-label="주봉 종가와 이동평균"><line x1="8" x2="696" y1="274.0" y2="274.0" class="gr"/><text x="702" y="278.0" class="ax">48,925</text><line x1="8" x2="696" y1="209.0" y2="209.0" class="gr"/><text x="702" y="213.0" class="ax">79,994</text><line x1="8" x2="696" y1="144.0" y2="144.0" class="gr"/><text x="702" y="148.0" class="ax">130,792</text><line x1="8" x2="696" y1="79.0" y2="79.0" class="gr"/><text x="702" y="83.0" class="ax">213,849</text><line x1="8" x2="696" y1="14.0" y2="14.0" class="gr"/><text x="702" y="18.0" class="ax">349,650</text><text x="34.1" y="292" class="ax" text-anchor="middle">25.07</text><text x="138.6" y="292" class="ax" text-anchor="middle">25.10</text><text x="251.8" y="292" class="ax" text-anchor="middle">26.01</text><text x="365.1" y="292" class="ax" text-anchor="middle">26.04</text><text x="478.3" y="292" class="ax" text-anchor="middle">26.07</text><text x="591.5" y="292" class="ax" text-anchor="middle">26.10</text><line x1="626.3" x2="626.3" y1="14" y2="274" class="mk"/><text x="622.3" text-anchor="end" y="26" class="ml mkt">정배열 완성 10/30</text><path d="M8.0,236.1 L16.7,235.8 L25.4,235.4 L34.1,235.1 L42.8,234.9 L51.5,234.6 L60.3,234.3 L69.0,234.0 L77.7,233.7 L86.4,233.4 L95.1,233.2 L103.8,232.9 L112.5,232.6 L121.2,232.2 L129.9,232.0 L138.6,231.7 L147.3,231.4 L156.1,231.2 L164.8,231.1 L173.5,231.0 L182.2,231.1 L190.9,231.2 L199.6,231.3 L208.3,231.3 L217.0,231.5 L225.7,232.0 L234.4,232.2 L243.1,232.3 L251.8,232.7 L260.6,233.1 L269.3,233.6 L278.0,234.0 L286.7,234.3 L295.4,234.8 L304.1,235.2 L312.8,235.7 L321.5,236.1 L330.2,236.6 L338.9,237.0 L347.6,237.7 L356.4,238.4 L365.1,239.8 L373.8,240.8 L382.5,241.2 L391.2,241.3 L399.9,241.5 L408.6,241.4 L417.3,241.3 L426.0,241.2 L434.7,241.2 L443.4,241.4 L452.2,241.7 L460.9,242.3 L469.6,242.9 L478.3,243.5 L487.0,244.0 L495.7,244.5 L504.4,245.1 L513.1,245.5 L521.8,245.7 L530.5,245.8 L539.2,246.0 L547.9,246.1 L556.7,246.2 L565.4,246.3 L574.1,246.0 L582.8,245.4 L591.5,244.7 L600.2,244.1 L608.9,242.8 L617.6,242.1 L626.3,239.7 L635.0,238.0 L643.7,236.0 L652.5,234.1 L661.2,229.8 L669.9,225.9 L678.6,220.6 L687.3,211.9 L696.0,203.4" stroke="#8B5CB8" class="ma"/><path d="M8.0,222.8 L16.7,222.6 L25.4,222.8 L34.1,223.0 L42.8,223.6 L51.5,223.9 L60.3,224.8 L69.0,225.5 L77.7,226.4 L86.4,227.6 L95.1,228.7 L103.8,229.9 L112.5,230.8 L121.2,232.2 L129.9,233.8 L138.6,236.4 L147.3,238.4 L156.1,240.0 L164.8,240.8 L173.5,241.2 L182.2,241.4 L190.9,241.5 L199.6,241.5 L208.3,241.6 L217.0,241.8 L225.7,241.9 L234.4,242.3 L243.1,242.8 L251.8,243.3 L260.6,243.9 L269.3,244.5 L278.0,244.9 L286.7,244.6 L295.4,244.8 L304.1,244.5 L312.8,244.2 L321.5,243.8 L330.2,243.6 L338.9,243.4 L347.6,243.3 L356.4,243.2 L365.1,243.2 L373.8,243.2 L382.5,242.4 L391.2,241.9 L399.9,241.7 L408.6,241.4 L417.3,241.2 L426.0,240.9 L434.7,240.8 L443.4,241.0 L452.2,241.6 L460.9,242.2 L469.6,243.1 L478.3,243.7 L487.0,244.0 L495.7,244.6 L504.4,245.3 L513.1,246.4 L521.8,246.6 L530.5,247.1 L539.2,247.9 L547.9,248.3 L556.7,248.8 L565.4,249.2 L574.1,248.7 L582.8,247.7 L591.5,246.1 L600.2,244.9 L608.9,243.2 L617.6,242.3 L626.3,237.7 L635.0,234.7 L643.7,231.0 L652.5,227.6 L661.2,219.6 L669.9,212.4 L678.6,202.5 L687.3,187.2 L696.0,172.9" stroke="#2F6DB5" class="ma"/><path d="M8.0,225.9 L16.7,227.6 L25.4,231.6 L34.1,234.5 L42.8,236.5 L51.5,236.6 L60.3,237.1 L69.0,236.8 L77.7,236.5 L86.4,236.3 L95.1,236.6 L103.8,237.2 L112.5,237.7 L121.2,239.0 L129.9,240.3 L138.6,241.4 L147.3,242.4 L156.1,243.7 L164.8,245.1 L173.5,245.5 L182.2,246.1 L190.9,246.6 L199.6,246.8 L208.3,246.9 L217.0,246.6 L225.7,246.2 L234.4,245.8 L243.1,245.3 L251.8,245.3 L260.6,245.4 L269.3,245.2 L278.0,244.6 L286.7,243.7 L295.4,243.5 L304.1,242.5 L312.8,241.7 L321.5,240.9 L330.2,240.6 L338.9,240.7 L347.6,240.9 L356.4,241.1 L365.1,241.2 L373.8,241.0 L382.5,239.6 L391.2,239.2 L399.9,239.7 L408.6,239.3 L417.3,239.9 L426.0,240.0 L434.7,240.7 L443.4,241.4 L452.2,242.5 L460.9,243.4 L469.6,245.2 L478.3,246.1 L487.0,247.1 L495.7,249.8 L504.4,251.7 L513.1,253.5 L521.8,254.3 L530.5,254.7 L539.2,256.2 L547.9,256.5 L556.7,256.6 L565.4,256.3 L574.1,254.1 L582.8,250.2 L591.5,246.1 L600.2,242.8 L608.9,237.0 L617.6,233.6 L626.3,223.6 L635.0,217.7 L643.7,210.8 L652.5,204.1 L661.2,190.8 L669.9,179.3 L678.6,164.3 L687.3,143.0 L696.0,124.4" stroke="#E07B22" class="ma"/><path d="M8.0,236.8 L16.7,233.6 L25.4,232.1 L34.1,231.0 L42.8,232.2 L51.5,233.0 L60.3,234.9 L69.0,236.3 L77.7,238.2 L86.4,241.0 L95.1,242.6 L103.8,244.6 L112.5,245.1 L121.2,245.5 L129.9,245.8 L138.6,245.5 L147.3,246.2 L156.1,247.5 L164.8,248.2 L173.5,248.1 L182.2,248.2 L190.9,247.5 L199.6,246.6 L208.3,246.9 L217.0,246.4 L225.7,243.8 L234.4,242.3 L243.1,240.8 L251.8,241.4 L260.6,243.6 L269.3,245.5 L278.0,246.0 L286.7,242.7 L295.4,241.9 L304.1,238.7 L312.8,237.2 L321.5,237.9 L330.2,237.0 L338.9,237.9 L347.6,239.8 L356.4,241.5 L365.1,243.3 L373.8,244.6 L382.5,241.3 L391.2,239.6 L399.9,237.9 L408.6,236.7 L417.3,239.6 L426.0,239.9 L434.7,241.0 L443.4,243.8 L452.2,246.3 L460.9,251.2 L469.6,256.7 L478.3,259.6 L487.0,260.6 L495.7,262.6 L504.4,261.1 L513.1,261.6 L521.8,259.3 L530.5,255.2 L539.2,253.8 L547.9,250.1 L556.7,251.0 L565.4,251.0 L574.1,244.9 L582.8,237.5 L591.5,227.3 L600.2,220.0 L608.9,210.9 L617.6,209.8 L626.3,193.2 L635.0,183.9 L643.7,176.2 L652.5,165.8 L661.2,150.9 L669.9,134.7 L678.6,112.3 L687.3,75.6 L696.0,53.6" stroke="#4C9F38" class="ma"/><path d="M8.0,228.9 L16.7,229.9 L25.4,232.2 L34.1,233.0 L42.8,233.8 L51.5,232.8 L60.3,239.9 L69.0,238.9 L77.7,241.2 L86.4,244.0 L95.1,246.4 L103.8,247.0 L112.5,243.1 L121.2,245.7 L129.9,247.2 L138.6,245.9 L147.3,245.9 L156.1,251.0 L164.8,250.1 L173.5,245.5 L182.2,246.1 L190.9,248.4 L199.6,246.6 L208.3,246.6 L217.0,244.0 L225.7,238.3 L234.4,240.6 L243.1,240.6 L251.8,246.1 L260.6,247.2 L269.3,248.1 L278.0,242.7 L286.7,233.2 L295.4,244.2 L304.1,235.2 L312.8,236.2 L321.5,236.0 L330.2,240.4 L338.9,239.1 L347.6,243.8 L356.4,242.9 L365.1,247.7 L373.8,244.0 L382.5,231.1 L391.2,236.4 L399.9,240.4 L408.6,239.1 L417.3,242.7 L426.0,237.7 L434.7,244.8 L443.4,250.1 L452.2,253.1 L460.9,257.1 L469.6,267.2 L478.3,261.2 L487.0,257.3 L495.7,264.9 L504.4,261.0 L513.1,263.4 L521.8,248.6 L530.5,248.6 L539.2,255.2 L547.9,248.1 L556.7,252.2 L565.4,248.6 L574.1,231.8 L582.8,220.0 L591.5,211.7 L600.2,217.2 L608.9,196.1 L617.6,215.4 L626.3,154.2 L635.0,177.5 L643.7,165.2 L652.5,167.2 L661.2,106.3 L669.9,112.2 L678.6,78.3 L687.3,24.7 L696.0,20.5" class="px"/></svg><figcaption><span><i style="background:var(--ink)"></i>주봉 종가</span><span><i style="background:#4C9F38"></i>4주</span><span><i style="background:#E07B22"></i>13주</span><span><i style="background:#2F6DB5"></i>26주</span><span><i style="background:#8B5CB8"></i>52주</span></figcaption></figure>
+<h3>실적: 증가율이 해마다 빨라집니다</h3>
+<div class="scroll">
+<table class="num">
+<thead><tr><th>억원</th><th>2024</th><th>2025</th><th>2026E</th><th>2027E</th></tr></thead>
+<tbody>
+<tr><th>영업이익</th><td>277</td><td>333</td><td>425</td><td>588</td></tr>
+<tr><th>증가율</th><td>+4.9%</td><td>+20.2%</td><td>+27.6%</td><td>+38.4%</td></tr>
+<tr><th>델타</th><td>−</td><td>+15.3%p</td><td>+7.4%p</td><td class="v-on"><b>+10.7%p</b></td></tr>
+</tbody>
+</table>
+</div>
+<p class="disc">2025년까지 회사 공시(IFRS 연결, 발표기준 영업이익). 2026E·2027E는 FnGuide 컨센서스. 2026년 1~3분기 누적 영업이익 182억원(전년 동기 124억원, +47%), 3분기 109억원(전년 동기 79억원, +38%).</p>
+</div>
+<div>
+<div class="sig">
+<div class="on"><small>시간 (정배열 후 경과)</small><b>8주</b> · 공세 초입. 10/30 주봉에서 4&gt;13&gt;26&gt;52주 정렬 완성</div>
+<div class="on"><small>실적 델타 (2027E)</small><b>+10.7%p</b> · 폭발적이진 않지만 가속</div>
+<div class="on"><small>4-26주 데드크로스</small><b>정배열 유지</b> · 4주선 259,225 / 13주선 151,738 / 26주선 105,146원</div>
+<div class="warn"><small>섹터 순위</small><b>31위 (IT솔루션, 12/11)</b> · 보안 17종목 중 9종목이 정배열로 따라오는 중</div>
+</div>
+<div class="verdict"><small>판정</small><b>주도주 후보 · 섹터 확인 대기</b><p>12/11 강연 판정은 '개별 강세 · 섹터 확인 필요'. 이후 12/17 보안주 일제 급등으로 섹터가 따라오기 시작했습니다.</p></div>
+<div class="note"><b>과열 주의.</b> 주가가 13주선의 2.2배, 4주선/13주선 비율 1.71배입니다. 12/21에는 장중 395,000원까지 오른 뒤 333,000원에 마감해 고점 대비 −16%입니다.<br><b>손절 기준</b>: 주봉 종가 4주선 이탈 → 1/3 축소, 4-13주 데드크로스 → 절반, 4-26주 데드크로스 → 전량.</div>
+</div>
+</div>
+</div>
+<div class="ft"><span>자료: 네이버 금융 주봉(2026.12.21), FnGuide 컨센서스, 안랩 공시, 한경·뉴시스 보도(2026.11~12)</span><b>3</b></div>
+</section>
+
+<!-- 4. 지니언스 -->
+<section class="pg" id="genians">
+<div class="in">
+<span class="tag">종목 판정 ② · 지니언스 263860</span>
+<h2>지니언스: 올해가 가장 빠르고, 내년엔 꺾입니다</h2>
+<p class="lead">2025년 감익(−29%) 뒤 2026년 +74% 반등으로 올해 델타가 +103%p입니다. 그러나 2027년 증가율 컨센서스가 25%라 델타가 −50%p로 돌아섭니다. 차트는 정배열인데 엔진(델타)이 먼저 꺾이는, 강연의 팔로알토와 같은 모양입니다.</p>
+<div class="two">
+<div>
+<figure class="ch"><svg viewBox="0 0 760 300" role="img" aria-label="주봉 종가와 이동평균"><line x1="8" x2="696" y1="274.0" y2="274.0" class="gr"/><text x="702" y="278.0" class="ax">10,963</text><line x1="8" x2="696" y1="209.0" y2="209.0" class="gr"/><text x="702" y="213.0" class="ax">17,520</text><line x1="8" x2="696" y1="144.0" y2="144.0" class="gr"/><text x="702" y="148.0" class="ax">27,998</text><line x1="8" x2="696" y1="79.0" y2="79.0" class="gr"/><text x="702" y="83.0" class="ax">44,744</text><line x1="8" x2="696" y1="14.0" y2="14.0" class="gr"/><text x="702" y="18.0" class="ax">71,505</text><text x="34.1" y="292" class="ax" text-anchor="middle">25.07</text><text x="138.6" y="292" class="ax" text-anchor="middle">25.10</text><text x="251.8" y="292" class="ax" text-anchor="middle">26.01</text><text x="365.1" y="292" class="ax" text-anchor="middle">26.04</text><text x="478.3" y="292" class="ax" text-anchor="middle">26.07</text><text x="591.5" y="292" class="ax" text-anchor="middle">26.10</text><line x1="643.7" x2="643.7" y1="14" y2="274" class="mk"/><text x="639.7" text-anchor="end" y="26" class="ml mkt">정배열 완성 11/13</text><path d="M8.0,264.4 L16.7,261.5 L25.4,259.0 L34.1,255.8 L42.8,253.0 L51.5,250.1 L60.3,247.8 L69.0,245.9 L77.7,244.1 L86.4,242.3 L95.1,240.5 L103.8,238.6 L112.5,236.5 L121.2,233.6 L129.9,231.0 L138.6,228.4 L147.3,226.0 L156.1,224.0 L164.8,221.8 L173.5,220.0 L182.2,218.3 L190.9,216.6 L199.6,215.3 L208.3,213.9 L217.0,212.3 L225.7,210.7 L234.4,209.2 L243.1,207.8 L251.8,206.3 L260.6,205.3 L269.3,204.2 L278.0,203.0 L286.7,201.9 L295.4,201.0 L304.1,200.0 L312.8,199.1 L321.5,198.5 L330.2,198.0 L338.9,197.5 L347.6,197.0 L356.4,196.6 L365.1,196.8 L373.8,196.8 L382.5,196.6 L391.2,196.9 L399.9,197.3 L408.6,197.6 L417.3,198.1 L426.0,198.5 L434.7,198.8 L443.4,199.3 L452.2,200.0 L460.9,201.2 L469.6,202.7 L478.3,203.8 L487.0,205.4 L495.7,206.9 L504.4,208.5 L513.1,209.7 L521.8,210.4 L530.5,211.0 L539.2,211.7 L547.9,212.1 L556.7,212.7 L565.4,213.4 L574.1,214.7 L582.8,215.6 L591.5,216.1 L600.2,216.1 L608.9,216.0 L617.6,216.5 L626.3,215.5 L635.0,215.0 L643.7,212.8 L652.5,210.2 L661.2,206.9 L669.9,201.7 L678.6,194.9 L687.3,188.8 L696.0,183.2" stroke="#8B5CB8" class="ma"/><path d="M8.0,241.0 L16.7,236.3 L25.4,232.4 L34.1,228.0 L42.8,224.2 L51.5,219.8 L60.3,216.5 L69.0,213.9 L77.7,211.5 L86.4,209.1 L95.1,206.5 L103.8,204.0 L112.5,201.0 L121.2,196.6 L129.9,192.9 L138.6,190.1 L147.3,187.4 L156.1,185.7 L164.8,184.9 L173.5,184.3 L182.2,183.7 L190.9,183.4 L199.6,183.8 L208.3,183.4 L217.0,183.0 L225.7,182.8 L234.4,183.4 L243.1,184.1 L251.8,184.4 L260.6,185.8 L269.3,186.8 L278.0,188.0 L286.7,188.7 L295.4,189.2 L304.1,189.5 L312.8,189.8 L321.5,190.9 L330.2,192.3 L338.9,194.1 L347.6,197.4 L356.4,200.5 L365.1,203.8 L373.8,206.9 L382.5,208.3 L391.2,210.1 L399.9,211.8 L408.6,213.1 L417.3,214.6 L426.0,215.1 L434.7,216.2 L443.4,217.8 L452.2,219.6 L460.9,221.7 L469.6,224.2 L478.3,226.4 L487.0,228.2 L495.7,230.4 L504.4,232.7 L513.1,234.5 L521.8,235.5 L530.5,236.4 L539.2,237.8 L547.9,237.1 L556.7,236.8 L565.4,235.9 L574.1,234.5 L582.8,232.7 L591.5,229.7 L600.2,225.9 L608.9,224.1 L617.6,223.1 L626.3,219.4 L635.0,217.0 L643.7,210.9 L652.5,205.4 L661.2,198.2 L669.9,187.3 L678.6,174.0 L687.3,162.2 L696.0,151.7" stroke="#2F6DB5" class="ma"/><path d="M8.0,212.1 L16.7,205.5 L25.4,201.8 L34.1,196.1 L42.8,192.4 L51.5,190.0 L60.3,188.6 L69.0,187.9 L77.7,187.7 L86.4,187.8 L95.1,186.8 L103.8,186.3 L112.5,185.0 L121.2,182.6 L129.9,181.3 L138.6,179.4 L147.3,179.2 L156.1,179.4 L164.8,179.9 L173.5,180.1 L182.2,179.7 L190.9,179.2 L199.6,179.8 L208.3,179.9 L217.0,179.9 L225.7,180.7 L234.4,184.2 L243.1,187.0 L251.8,189.7 L260.6,192.9 L269.3,194.7 L278.0,196.6 L286.7,197.9 L295.4,199.4 L304.1,200.6 L312.8,200.4 L321.5,202.8 L330.2,205.9 L338.9,208.9 L347.6,212.0 L356.4,215.4 L365.1,219.5 L373.8,222.6 L382.5,223.5 L391.2,225.1 L399.9,227.2 L408.6,228.3 L417.3,230.2 L426.0,231.4 L434.7,230.9 L443.4,230.9 L452.2,231.2 L460.9,232.1 L469.6,233.5 L478.3,233.8 L487.0,234.1 L495.7,237.6 L504.4,240.7 L513.1,242.3 L521.8,243.0 L530.5,242.8 L539.2,244.5 L547.9,243.5 L556.7,243.0 L565.4,240.8 L574.1,236.8 L582.8,231.8 L591.5,225.7 L600.2,218.1 L608.9,211.9 L617.6,207.6 L626.3,199.8 L635.0,195.1 L643.7,185.0 L652.5,175.0 L661.2,164.2 L669.9,147.8 L678.6,129.1 L687.3,113.9 L696.0,101.2" stroke="#E07B22" class="ma"/><path d="M8.0,197.2 L16.7,189.8 L25.4,186.2 L34.1,179.0 L42.8,178.1 L51.5,176.0 L60.3,174.9 L69.0,181.1 L77.7,186.3 L86.4,193.7 L95.1,196.7 L103.8,196.3 L112.5,191.8 L121.2,179.8 L129.9,172.2 L138.6,165.0 L147.3,161.7 L156.1,168.3 L164.8,171.6 L173.5,177.1 L182.2,182.9 L190.9,185.7 L199.6,193.4 L208.3,196.1 L217.0,196.9 L225.7,197.1 L234.4,194.3 L243.1,195.1 L251.8,195.8 L260.6,199.5 L269.3,201.3 L278.0,201.8 L286.7,203.0 L295.4,203.5 L304.1,204.7 L312.8,205.9 L321.5,212.7 L330.2,218.8 L338.9,225.2 L347.6,233.9 L356.4,238.1 L365.1,241.8 L373.8,245.9 L382.5,239.4 L391.2,232.5 L399.9,226.7 L408.6,220.6 L417.3,224.7 L426.0,224.8 L434.7,223.9 L443.4,226.5 L452.2,228.3 L460.9,236.3 L469.6,247.3 L478.3,252.5 L487.0,256.6 L495.7,259.1 L504.4,257.0 L513.1,254.8 L521.8,248.7 L530.5,240.6 L539.2,236.1 L547.9,227.4 L556.7,226.4 L565.4,222.5 L574.1,213.9 L582.8,211.4 L591.5,200.0 L600.2,187.5 L608.9,181.3 L617.6,179.9 L626.3,171.5 L635.0,172.4 L643.7,155.0 L652.5,136.1 L661.2,120.4 L669.9,90.9 L678.6,64.9 L687.3,45.0 L696.0,32.8" stroke="#4C9F38" class="ma"/><path d="M8.0,181.3 L16.7,178.4 L25.4,187.2 L34.1,169.8 L42.8,177.7 L51.5,170.1 L60.3,182.2 L69.0,195.4 L77.7,199.4 L86.4,198.3 L95.1,193.7 L103.8,194.1 L112.5,181.6 L121.2,153.7 L129.9,163.1 L138.6,163.1 L147.3,167.1 L156.1,180.6 L164.8,176.5 L173.5,184.9 L182.2,190.0 L190.9,191.8 L199.6,208.1 L208.3,195.4 L217.0,192.8 L225.7,192.7 L234.4,196.5 L243.1,198.5 L251.8,195.6 L260.6,207.7 L269.3,203.7 L278.0,200.5 L286.7,200.3 L295.4,209.8 L304.1,208.4 L312.8,205.4 L321.5,228.3 L330.2,235.2 L338.9,234.2 L347.6,237.8 L356.4,245.5 L365.1,250.2 L373.8,250.4 L382.5,214.7 L391.2,218.8 L399.9,225.7 L408.6,223.3 L417.3,231.2 L426.0,219.1 L434.7,222.1 L443.4,234.3 L452.2,238.8 L460.9,251.4 L469.6,266.9 L478.3,254.2 L487.0,254.3 L495.7,261.5 L504.4,258.4 L513.1,245.5 L521.8,231.5 L530.5,228.9 L539.2,239.2 L547.9,211.5 L556.7,227.6 L565.4,213.6 L574.1,204.1 L582.8,201.9 L591.5,182.2 L600.2,165.4 L608.9,178.1 L617.6,195.7 L626.3,150.8 L635.0,168.9 L643.7,116.5 L652.5,115.5 L661.2,91.6 L669.9,50.9 L678.6,20.8 L687.3,27.4 L696.0,34.0" class="px"/></svg><figcaption><span><i style="background:var(--ink)"></i>주봉 종가</span><span><i style="background:#4C9F38"></i>4주</span><span><i style="background:#E07B22"></i>13주</span><span><i style="background:#2F6DB5"></i>26주</span><span><i style="background:#8B5CB8"></i>52주</span></figcaption></figure>
+<h3>실적: 델타가 2027년에 음전환</h3>
+<div class="scroll">
+<table class="num">
+<thead><tr><th>억원</th><th>2024</th><th>2025</th><th>2026E</th><th>2027E</th><th>2028E</th></tr></thead>
+<tbody>
+<tr><th>영업이익</th><td>98</td><td>70</td><td>122</td><td>152</td><td>188</td></tr>
+<tr><th>증가율</th><td>+50.8%</td><td>−28.6%</td><td>+74.3%</td><td>+24.6%</td><td>+23.7%</td></tr>
+<tr><th>델타</th><td>−</td><td>−79.3%p</td><td>+102.9%p</td><td class="v-off"><b>−49.7%p</b></td><td>−0.9%p</td></tr>
+</tbody>
+</table>
+</div>
+<p class="disc">2025년까지 회사 공시(IFRS 연결). 2026E~2028E FnGuide 컨센서스. 2026년 1~3분기 누적 영업이익 81억원(전년 동기 22억원), 3분기 38억원(전년 동기 11억원). 3분기 영업이익률 27.4%.</p>
+</div>
+<div>
+<div class="sig">
+<div class="on"><small>시간 (정배열 후 경과)</small><b>6주</b> · 11/13 주봉에서 정배열 완성</div>
+<div class="off"><small>실적 델타 (2027E)</small><b>−49.7%p</b> · 종료 신호 ①이 미리 켜짐</div>
+<div class="on"><small>4-26주 데드크로스</small><b>정배열 유지</b> · 단, 12/21 주가 61,900원이 4주선 62,425원 아래</div>
+<div class="warn"><small>섹터 순위</small><b>보안주 동반 강세</b> · Top 10 진입은 미확인</div>
+</div>
+<div class="verdict"><small>판정</small><b>개별 강세 · 델타 경고</b><p>주도주 조건(델타 플러스) 미달. 보유한다면 짧게 보는 트레이딩 관점입니다.</p></div>
+<div class="note"><b>판정이 바뀌는 조건.</b> 2027E 영업이익 컨센서스가 <b>213억원 이상</b>(증가율 74.3% 이상)으로 올라가면 델타가 플러스로 바뀝니다. 해킹 사고에 따른 수주가 추정치를 끌어올리는지가 관건입니다.<br><b>손절 기준</b>: 12/18 주 고점 77,700원 대비 이미 −20%. 이번 주 종가가 4주선 아래로 마감하면 1/3~절반 축소, 4-13주 데드크로스면 전량.</div>
+</div>
+</div>
+</div>
+<div class="ft"><span>자료: 네이버 금융 주봉(2026.12.21), FnGuide 컨센서스, 지니언스 공시(2026.11.12 3분기 실적), 한국경제(2026.11.25)</span><b>4</b></div>
+</section>
+
+<!-- 5. 파이오링크 -->
+<section class="pg" id="piolink">
+<div class="in">
+<span class="tag">종목 판정 ③ · 파이오링크 170790</span>
+<h2>파이오링크: 정배열은 막 완성, 델타는 확인할 수 없습니다</h2>
+<p class="lead">12/18 주봉에서 정배열이 처음 완성돼 시간 신호로는 가장 이른 단계입니다. 그러나 증권사 추정치가 없어 실적 델타를 계산할 수 없고, 공시 실적으로 따져 보면 올해 델타는 마이너스일 가능성이 큽니다.</p>
+<div class="two">
+<div>
+<figure class="ch"><svg viewBox="0 0 760 300" role="img" aria-label="주봉 종가와 이동평균"><line x1="8" x2="696" y1="274.0" y2="274.0" class="gr"/><text x="702" y="278.0" class="ax">6,992</text><line x1="8" x2="696" y1="209.0" y2="209.0" class="gr"/><text x="702" y="213.0" class="ax">9,453</text><line x1="8" x2="696" y1="144.0" y2="144.0" class="gr"/><text x="702" y="148.0" class="ax">12,781</text><line x1="8" x2="696" y1="79.0" y2="79.0" class="gr"/><text x="702" y="83.0" class="ax">17,280</text><line x1="8" x2="696" y1="14.0" y2="14.0" class="gr"/><text x="702" y="18.0" class="ax">23,362</text><text x="34.1" y="292" class="ax" text-anchor="middle">25.07</text><text x="138.6" y="292" class="ax" text-anchor="middle">25.10</text><text x="251.8" y="292" class="ax" text-anchor="middle">26.01</text><text x="365.1" y="292" class="ax" text-anchor="middle">26.04</text><text x="478.3" y="292" class="ax" text-anchor="middle">26.07</text><text x="591.5" y="292" class="ax" text-anchor="middle">26.10</text><line x1="687.3" x2="687.3" y1="14" y2="274" class="mk"/><text x="683.3" text-anchor="end" y="26" class="ml mkt">정배열 12/18</text><path d="M8.0,238.3 L16.7,239.0 L25.4,239.4 L34.1,240.1 L42.8,241.0 L51.5,241.6 L60.3,242.2 L69.0,242.7 L77.7,243.0 L86.4,243.4 L95.1,243.7 L103.8,243.4 L112.5,243.2 L121.2,243.0 L129.9,243.2 L138.6,241.6 L147.3,240.1 L156.1,239.0 L164.8,238.2 L173.5,237.7 L182.2,237.3 L190.9,236.7 L199.6,236.2 L208.3,235.6 L217.0,235.2 L225.7,234.8 L234.4,234.7 L243.1,234.5 L251.8,234.5 L260.6,234.5 L269.3,234.4 L278.0,234.3 L286.7,234.0 L295.4,233.9 L304.1,233.6 L312.8,233.4 L321.5,233.1 L330.2,233.1 L338.9,232.5 L347.6,232.0 L356.4,231.1 L365.1,230.0 L373.8,228.5 L382.5,226.3 L391.2,224.8 L399.9,223.2 L408.6,221.2 L417.3,220.1 L426.0,219.0 L434.7,218.2 L443.4,217.9 L452.2,217.6 L460.9,217.8 L469.6,218.2 L478.3,218.5 L487.0,218.7 L495.7,218.9 L504.4,219.1 L513.1,219.1 L521.8,218.8 L530.5,218.5 L539.2,218.3 L547.9,218.2 L556.7,218.4 L565.4,218.6 L574.1,218.8 L582.8,218.9 L591.5,220.4 L600.2,221.8 L608.9,222.7 L617.6,223.5 L626.3,223.6 L635.0,223.8 L643.7,223.8 L652.5,223.2 L661.2,222.1 L669.9,220.4 L678.6,215.5 L687.3,209.7 L696.0,203.9" stroke="#8B5CB8" class="ma"/><path d="M8.0,249.2 L16.7,249.6 L25.4,250.1 L34.1,250.2 L42.8,250.2 L51.5,250.4 L60.3,250.6 L69.0,250.6 L77.7,250.6 L86.4,251.0 L95.1,250.9 L103.8,250.2 L112.5,248.9 L121.2,247.7 L129.9,246.6 L138.6,242.0 L147.3,237.3 L156.1,234.3 L164.8,232.4 L173.5,231.2 L182.2,229.7 L190.9,227.9 L199.6,226.2 L208.3,224.3 L217.0,222.8 L225.7,221.3 L234.4,221.1 L243.1,220.5 L251.8,220.0 L260.6,219.8 L269.3,219.7 L278.0,219.2 L286.7,218.6 L295.4,218.4 L304.1,217.9 L312.8,217.1 L321.5,216.6 L330.2,217.2 L338.9,217.3 L347.6,217.3 L356.4,216.5 L365.1,218.7 L373.8,219.9 L382.5,218.6 L391.2,217.4 L399.9,215.4 L408.6,213.0 L417.3,212.5 L426.0,212.0 L434.7,212.2 L443.4,213.1 L452.2,214.0 L460.9,214.6 L469.6,216.0 L478.3,216.9 L487.0,217.6 L495.7,218.2 L504.4,218.9 L513.1,219.6 L521.8,219.2 L530.5,219.0 L539.2,219.5 L547.9,219.8 L556.7,219.5 L565.4,219.8 L574.1,220.2 L582.8,221.3 L591.5,222.1 L600.2,223.6 L608.9,226.9 L617.6,229.7 L626.3,232.1 L635.0,235.2 L643.7,235.6 L652.5,235.0 L661.2,232.5 L669.9,228.0 L678.6,217.0 L687.3,204.9 L696.0,192.4" stroke="#2F6DB5" class="ma"/><path d="M8.0,257.9 L16.7,256.2 L25.4,253.9 L34.1,250.4 L42.8,248.3 L51.5,247.7 L60.3,247.7 L69.0,246.9 L77.7,245.6 L86.4,244.6 L95.1,243.0 L103.8,240.8 L112.5,238.5 L121.2,237.9 L129.9,237.4 L138.6,230.8 L147.3,225.0 L156.1,221.2 L164.8,218.1 L173.5,215.9 L182.2,213.7 L190.9,211.5 L199.6,209.2 L208.3,207.2 L217.0,206.2 L225.7,205.4 L234.4,205.4 L243.1,204.8 L251.8,209.7 L260.6,214.7 L269.3,218.2 L278.0,220.4 L286.7,221.3 L295.4,223.2 L304.1,224.6 L312.8,225.3 L321.5,226.5 L330.2,228.8 L338.9,229.9 L347.6,229.9 L356.4,228.9 L365.1,227.9 L373.8,225.3 L382.5,219.0 L391.2,214.5 L399.9,209.7 L408.6,203.2 L417.3,201.1 L426.0,199.5 L434.7,198.8 L443.4,198.5 L452.2,199.1 L460.9,200.3 L469.6,203.8 L478.3,206.5 L487.0,210.3 L495.7,217.4 L504.4,223.5 L513.1,229.9 L521.8,236.5 L530.5,238.5 L539.2,241.5 L547.9,243.1 L556.7,242.8 L565.4,242.8 L574.1,242.2 L582.8,240.3 L591.5,239.0 L600.2,237.8 L608.9,236.8 L617.6,236.1 L626.3,234.4 L635.0,233.9 L643.7,232.7 L652.5,228.7 L661.2,222.5 L669.9,214.1 L678.6,193.9 L687.3,173.1 L696.0,153.3" stroke="#E07B22" class="ma"/><path d="M8.0,249.6 L16.7,243.3 L25.4,238.9 L34.1,233.8 L42.8,236.9 L51.5,239.2 L60.3,241.4 L69.0,244.8 L77.7,246.3 L86.4,247.5 L95.1,245.6 L103.8,240.9 L112.5,234.8 L121.2,228.0 L129.9,225.8 L138.6,208.2 L147.3,193.6 L156.1,186.9 L164.8,181.3 L173.5,194.3 L182.2,207.0 L190.9,212.8 L199.6,216.1 L208.3,214.8 L217.0,214.2 L225.7,213.3 L234.4,215.0 L243.1,217.4 L251.8,220.2 L260.6,223.9 L269.3,227.5 L278.0,230.4 L286.7,231.1 L295.4,234.9 L304.1,233.7 L312.8,232.0 L321.5,231.7 L330.2,232.1 L338.9,230.3 L347.6,229.5 L356.4,225.2 L365.1,217.4 L373.8,209.5 L382.5,194.4 L391.2,186.4 L399.9,176.0 L408.6,167.7 L417.3,176.9 L426.0,183.1 L434.7,194.8 L443.4,215.1 L452.2,222.8 L460.9,232.7 L469.6,244.2 L478.3,247.1 L487.0,250.2 L495.7,253.8 L504.4,251.6 L513.1,250.1 L521.8,246.6 L530.5,239.4 L539.2,235.7 L547.9,233.4 L556.7,234.1 L565.4,235.9 L574.1,234.7 L582.8,235.2 L591.5,234.8 L600.2,233.9 L608.9,236.1 L617.6,237.5 L626.3,234.6 L635.0,233.8 L643.7,226.2 L652.5,212.6 L661.2,197.0 L669.9,175.3 L678.6,127.9 L687.3,87.1 L696.0,55.3" stroke="#4C9F38" class="ma"/><path d="M8.0,229.4 L16.7,235.7 L25.4,237.3 L34.1,232.9 L42.8,241.8 L51.5,245.0 L60.3,246.1 L69.0,246.3 L77.7,247.7 L86.4,250.2 L95.1,238.6 L103.8,227.9 L112.5,223.5 L121.2,222.5 L129.9,229.4 L138.6,164.3 L147.3,166.8 L156.1,193.5 L164.8,203.4 L173.5,216.5 L182.2,215.6 L190.9,216.0 L199.6,216.3 L208.3,211.4 L217.0,213.2 L225.7,212.3 L234.4,223.5 L243.1,221.0 L251.8,224.2 L260.6,227.1 L269.3,238.1 L278.0,232.4 L286.7,227.1 L295.4,242.3 L304.1,233.2 L312.8,225.9 L321.5,225.7 L330.2,244.2 L338.9,225.9 L347.6,223.0 L356.4,209.1 L365.1,212.3 L373.8,194.7 L382.5,164.9 L391.2,176.7 L399.9,169.0 L408.6,160.7 L417.3,203.7 L426.0,202.6 L434.7,216.5 L443.4,239.7 L452.2,234.5 L460.9,241.0 L469.6,262.9 L478.3,251.0 L487.0,246.6 L495.7,255.2 L504.4,253.8 L513.1,245.0 L521.8,233.2 L530.5,226.6 L539.2,238.3 L547.9,235.7 L556.7,236.0 L565.4,233.7 L574.1,233.2 L582.8,237.8 L591.5,234.5 L600.2,230.4 L608.9,241.8 L617.6,243.6 L626.3,223.2 L635.0,227.1 L643.7,212.1 L652.5,190.1 L661.2,164.0 L669.9,141.7 L678.6,45.3 L687.3,28.9 L696.0,24.5" class="px"/></svg><figcaption><span><i style="background:var(--ink)"></i>주봉 종가</span><span><i style="background:#4C9F38"></i>4주</span><span><i style="background:#E07B22"></i>13주</span><span><i style="background:#2F6DB5"></i>26주</span><span><i style="background:#8B5CB8"></i>52주</span></figcaption></figure>
+<h3>실적: 흑자 전환은 했지만 증가율 가속은 어렵습니다</h3>
+<div class="scroll">
+<table class="num">
+<thead><tr><th>억원</th><th>2023</th><th>2024</th><th>2025</th><th>1~3Q25</th><th>1~3Q26</th></tr></thead>
+<tbody>
+<tr><th>매출액</th><td>590</td><td>583</td><td>656</td><td>414</td><td>474</td></tr>
+<tr><th>영업이익</th><td>90</td><td>26</td><td>54</td><td>−10</td><td>10</td></tr>
+<tr><th>증가율</th><td>−21.1%</td><td>−71.1%</td><td>+107.7%</td><td colspan="2">흑자 전환, 매출 +14.5%</td></tr>
+</tbody>
+</table>
+</div>
+<p class="disc">회사 공시(2024년부터 IFRS 연결, 그 이전 별도). 분기 영업이익: 3Q25 5억, 4Q25 64억, 1Q26 −15억, 2Q26 −1억, 3Q26 26억원. 컨센서스 없음.</p>
+</div>
+<div>
+<div class="sig">
+<div class="on"><small>시간 (정배열 후 경과)</small><b>1주</b> · 12/18 주봉에서 정배열 완성</div>
+<div class="warn"><small>실적 델타</small><b>계산 불가</b> · 2025년 증가율 +108%를 넘으려면 2026년 영업이익 112억원 이상, 즉 4분기에만 102억원(4Q25 64억원)이 필요</div>
+<div class="on"><small>4-26주 데드크로스</small><b>해당 없음</b> · 정배열 막 완성</div>
+<div class="warn"><small>섹터 순위</small><b>보안주 동반 강세</b> · Top 10 미확인</div>
+</div>
+<div class="verdict"><small>판정</small><b>관찰 · 조건 미확인</b><p>뉴스와 차트는 뜨겁지만 실적 엔진을 숫자로 확인할 수 없습니다. 강연의 레인보우로보틱스처럼 '조건 미달'에 가깝습니다.</p></div>
+<div class="note"><b>확인할 것.</b> 2027년 2~3월 4분기 실적 공시. 4분기 영업이익이 102억원을 넘으면 2026년 델타가 플러스입니다.<br><b>손절 기준</b>: 주봉 종가 4주선(19,292원) 이탈 → 절반, 4-13주 데드크로스 → 전량.</div>
+</div>
+</div>
+</div>
+<div class="ft"><span>자료: 네이버 금융 주봉(2026.12.21), 파이오링크 공시(WiseReport 집계)</span><b>5</b></div>
+</section>
+
+<!-- 6. SK하이닉스 -->
+<section class="pg" id="skhynix">
+<div class="in">
+<span class="tag">탈락 사례 · SK하이닉스 000660</span>
+<h2>SK하이닉스: 이익은 더 느는데 주도주에서 내려왔습니다</h2>
+<p class="lead">2027년 영업이익 컨센서스는 463조원으로 2026년(285조원)보다 63% 많습니다. 그런데 2026년 증가율이 503%라 델타는 −441%p입니다. 주가는 사상 최대 이익이 아니라 증가율이 꺾이는 방향에 먼저 반응했습니다. 2017~2018년 삼성전자, 2024년 엔비디아와 같은 길입니다.</p>
+<div class="two">
+<div>
+<figure class="ch"><svg viewBox="0 0 760 300" role="img" aria-label="주봉 종가와 이동평균"><line x1="8" x2="696" y1="274.0" y2="274.0" class="gr"/><text x="702" y="278.0" class="ax">166,250</text><line x1="8" x2="696" y1="209.0" y2="209.0" class="gr"/><text x="702" y="213.0" class="ax">339,823</text><line x1="8" x2="696" y1="144.0" y2="144.0" class="gr"/><text x="702" y="148.0" class="ax">694,616</text><line x1="8" x2="696" y1="79.0" y2="79.0" class="gr"/><text x="702" y="83.0" class="ax">1,419,829</text><line x1="8" x2="696" y1="14.0" y2="14.0" class="gr"/><text x="702" y="18.0" class="ax">2,902,200</text><text x="100.8" y="292" class="ax" text-anchor="middle">25.07</text><text x="201.3" y="292" class="ax" text-anchor="middle">25.10</text><text x="301.8" y="292" class="ax" text-anchor="middle">26.01</text><text x="402.2" y="292" class="ax" text-anchor="middle">26.04</text><text x="502.7" y="292" class="ax" text-anchor="middle">26.07</text><text x="603.2" y="292" class="ax" text-anchor="middle">26.10</text><line x1="62.1" x2="62.1" y1="14" y2="274" class="mk"/><text x="66.1" text-anchor="start" y="26" class="ml mkt">정배열 25/5말</text><line x1="495.0" x2="495.0" y1="14" y2="274" class="mkr"/><text x="491.0" text-anchor="end" y="26" class="ml mkrt">고점 6/26</text><line x1="556.9" x2="556.9" y1="14" y2="274" class="mkr"/><text x="560.9" text-anchor="start" y="40" class="ml mkrt">4-26 DC 8/21</text><path d="M8.0,261.2 L15.7,261.2 L23.5,261.1 L31.2,261.0 L38.9,260.9 L46.7,260.8 L54.4,260.8 L62.1,260.6 L69.8,260.5 L77.6,260.3 L85.3,260.1 L93.0,259.7 L100.8,259.4 L108.5,258.8 L116.2,258.3 L124.0,257.7 L131.7,256.9 L139.4,256.2 L147.1,255.5 L154.9,254.9 L162.6,254.1 L170.3,253.2 L178.1,251.8 L185.8,250.2 L193.5,249.0 L201.3,247.2 L209.0,245.3 L216.7,243.2 L224.4,240.9 L232.2,238.2 L239.9,235.6 L247.6,233.0 L255.4,230.7 L263.1,228.3 L270.8,225.9 L278.6,223.5 L286.3,221.3 L294.0,218.8 L301.8,216.0 L309.5,213.0 L317.2,210.2 L324.9,207.4 L332.7,203.9 L340.4,200.8 L348.1,197.7 L355.9,194.4 L363.6,190.7 L371.3,187.7 L379.1,184.8 L386.8,181.8 L394.5,179.0 L402.2,176.5 L410.0,173.5 L417.7,170.3 L425.4,166.8 L433.2,163.3 L440.9,158.8 L448.6,154.1 L456.4,149.4 L464.1,143.9 L471.8,139.3 L479.6,134.9 L487.3,129.3 L495.0,124.4 L502.7,120.1 L510.5,116.5 L518.2,113.6 L525.9,111.0 L533.7,108.5 L541.4,106.5 L549.1,104.2 L556.9,101.9 L564.6,99.7 L572.3,97.6 L580.0,95.4 L587.8,93.2 L595.5,91.0 L603.2,89.0 L611.0,87.3 L618.7,86.2 L626.4,85.2 L634.2,84.2 L641.9,83.4 L649.6,82.5 L657.3,81.8 L665.1,81.0 L672.8,80.1 L680.5,79.4 L688.3,78.5 L696.0,77.7" stroke="#8B5CB8" class="ma"/><path d="M8.0,261.1 L15.7,261.4 L23.5,261.7 L31.2,261.6 L38.9,261.8 L46.7,261.3 L54.4,260.9 L62.1,260.1 L69.8,259.1 L77.6,258.0 L85.3,256.4 L93.0,254.6 L100.8,253.1 L108.5,251.6 L116.2,250.7 L124.0,249.9 L131.7,249.0 L139.4,248.1 L147.1,247.1 L154.9,246.5 L162.6,245.2 L170.3,244.0 L178.1,242.1 L185.8,240.1 L193.5,238.2 L201.3,235.2 L209.0,231.9 L216.7,228.1 L224.4,224.0 L232.2,219.6 L239.9,215.2 L247.6,211.4 L255.4,208.1 L263.1,204.8 L270.8,201.7 L278.6,198.6 L286.3,196.0 L294.0,193.2 L301.8,189.7 L309.5,186.1 L317.2,182.3 L324.9,178.5 L332.7,173.8 L340.4,169.9 L348.1,165.9 L355.9,161.5 L363.6,156.8 L371.3,153.1 L379.1,150.0 L386.8,146.5 L394.5,143.5 L402.2,141.1 L410.0,138.3 L417.7,135.2 L425.4,132.0 L433.2,128.8 L440.9,124.2 L448.6,119.3 L456.4,114.0 L464.1,107.7 L471.8,102.7 L479.6,97.8 L487.3,91.3 L495.0,85.6 L502.7,81.1 L510.5,77.6 L518.2,75.0 L525.9,72.7 L533.7,70.8 L541.4,69.5 L549.1,67.8 L556.9,66.1 L564.6,64.9 L572.3,63.4 L580.0,61.5 L587.8,59.8 L595.5,58.0 L603.2,56.1 L611.0,54.9 L618.7,54.6 L626.4,54.5 L634.2,54.3 L641.9,55.3 L649.6,56.4 L657.3,58.0 L665.1,60.5 L672.8,62.1 L680.5,64.1 L688.3,67.3 L696.0,70.5" stroke="#2F6DB5" class="ma"/><path d="M8.0,256.4 L15.7,257.8 L23.5,259.1 L31.2,259.6 L38.9,260.0 L46.7,260.2 L54.4,260.6 L62.1,260.1 L69.8,258.9 L77.6,257.8 L85.3,256.4 L93.0,253.5 L100.8,250.6 L108.5,246.9 L116.2,244.0 L124.0,241.6 L131.7,239.5 L139.4,237.6 L147.1,235.6 L154.9,234.2 L162.6,232.5 L170.3,231.2 L178.1,228.8 L185.8,226.4 L193.5,225.1 L201.3,222.0 L209.0,218.9 L216.7,214.5 L224.4,209.3 L232.2,203.3 L239.9,197.3 L247.6,192.3 L255.4,187.8 L263.1,183.6 L270.8,179.5 L278.6,176.0 L286.3,173.2 L294.0,169.7 L301.8,166.0 L309.5,162.0 L317.2,158.5 L324.9,155.5 L332.7,151.6 L340.4,148.8 L348.1,145.5 L355.9,141.2 L363.6,136.2 L371.3,132.7 L379.1,129.8 L386.8,125.9 L394.5,123.3 L402.2,121.7 L410.0,119.5 L417.7,116.7 L425.4,113.3 L433.2,110.7 L440.9,104.9 L448.6,99.0 L456.4,93.1 L464.1,86.0 L471.8,80.1 L479.6,74.2 L487.3,66.3 L495.0,59.1 L502.7,53.2 L510.5,49.0 L518.2,46.5 L525.9,44.7 L533.7,43.2 L541.4,44.1 L549.1,44.7 L556.9,45.4 L564.6,47.7 L572.3,49.2 L580.0,50.4 L587.8,53.8 L595.5,56.9 L603.2,59.1 L611.0,61.1 L618.7,63.5 L626.4,65.6 L634.2,67.0 L641.9,68.0 L649.6,69.9 L657.3,72.7 L665.1,75.2 L672.8,77.0 L680.5,80.1 L688.3,83.2 L696.0,86.5" stroke="#E07B22" class="ma"/><path d="M8.0,259.8 L15.7,264.6 L23.5,266.5 L31.2,266.0 L38.9,264.8 L46.7,261.3 L54.4,259.4 L62.1,257.3 L69.8,253.5 L77.6,250.1 L85.3,244.3 L93.0,236.8 L100.8,232.7 L108.5,227.7 L116.2,226.8 L124.0,228.2 L131.7,229.3 L139.4,232.5 L147.1,231.9 L154.9,233.2 L162.6,232.2 L170.3,230.8 L178.1,226.4 L185.8,218.5 L193.5,213.7 L201.3,205.4 L209.0,199.3 L216.7,192.7 L224.4,183.5 L232.2,175.6 L239.9,168.8 L247.6,164.9 L255.4,164.4 L263.1,165.6 L270.8,167.1 L278.6,166.6 L286.3,165.6 L294.0,162.7 L301.8,157.5 L309.5,151.2 L317.2,144.1 L324.9,138.7 L332.7,131.8 L340.4,129.2 L348.1,125.8 L355.9,121.0 L363.6,117.2 L371.3,115.2 L379.1,114.5 L386.8,113.1 L394.5,116.4 L402.2,117.6 L410.0,114.8 L417.7,111.9 L425.4,105.3 L433.2,96.9 L440.9,84.9 L448.6,73.8 L456.4,63.5 L464.1,50.4 L471.8,46.0 L479.6,42.4 L487.3,34.0 L495.0,30.7 L502.7,27.5 L510.5,27.2 L518.2,35.9 L525.9,45.5 L533.7,53.7 L541.4,63.4 L549.1,66.1 L556.9,66.5 L564.6,67.4 L572.3,64.3 L580.0,62.1 L587.8,60.5 L595.5,57.8 L603.2,55.4 L611.0,56.9 L618.7,64.6 L626.4,73.2 L634.2,80.2 L641.9,88.9 L649.6,89.4 L657.3,92.4 L665.1,97.8 L672.8,96.0 L680.5,96.7 L688.3,94.4 L696.0,91.8" stroke="#4C9F38" class="ma"/><path d="M8.0,266.4 L15.7,269.3 L23.5,264.6 L31.2,263.8 L38.9,261.8 L46.7,255.2 L54.4,257.2 L62.1,255.2 L69.8,246.7 L77.6,242.3 L85.3,234.4 L93.0,225.3 L100.8,229.7 L108.5,222.0 L116.2,230.2 L124.0,231.3 L131.7,234.0 L139.4,234.6 L147.1,227.7 L154.9,236.5 L162.6,230.2 L170.3,228.7 L178.1,212.1 L185.8,205.5 L193.5,209.9 L201.3,195.2 L209.0,188.0 L216.7,180.4 L224.4,172.1 L232.2,163.7 L239.9,160.4 L247.6,163.6 L255.4,170.1 L263.1,168.6 L270.8,166.2 L278.6,161.8 L286.3,165.7 L294.0,157.5 L301.8,146.3 L309.5,137.8 L317.2,136.3 L324.9,135.0 L332.7,119.5 L340.4,126.8 L348.1,122.5 L355.9,115.6 L363.6,105.5 L371.3,118.1 L379.1,119.4 L386.8,110.2 L394.5,118.3 L402.2,122.9 L410.0,108.4 L417.7,99.9 L425.4,92.6 L433.2,88.0 L440.9,63.4 L448.6,56.5 L456.4,50.6 L464.1,33.8 L471.8,44.7 L479.6,41.3 L487.3,18.4 L495.0,21.5 L502.7,30.3 L510.5,40.0 L518.2,55.3 L525.9,59.5 L533.7,61.7 L541.4,78.9 L549.1,65.6 L556.9,61.0 L564.6,65.2 L572.3,65.5 L580.0,56.8 L587.8,55.0 L595.5,54.3 L603.2,55.3 L611.0,63.4 L618.7,89.5 L626.4,89.6 L634.2,80.9 L641.9,96.1 L649.6,91.8 L657.3,102.2 L665.1,101.3 L672.8,89.3 L680.5,94.7 L688.3,92.5 L696.0,90.8" class="px"/></svg><figcaption><span><i style="background:var(--ink)"></i>주봉 종가</span><span><i style="background:#4C9F38"></i>4주</span><span><i style="background:#E07B22"></i>13주</span><span><i style="background:#2F6DB5"></i>26주</span><span><i style="background:#8B5CB8"></i>52주</span></figcaption></figure>
+<h3>실적: 사상 최대 이익, 그러나 델타 음전환</h3>
+<div class="scroll">
+<table class="num">
+<thead><tr><th>조원</th><th>2024</th><th>2025</th><th>2026E</th><th>2027E</th><th>2028E</th></tr></thead>
+<tbody>
+<tr><th>영업이익</th><td>23.5</td><td>47.2</td><td>284.8</td><td>463.1</td><td>498.4</td></tr>
+<tr><th>증가율</th><td>흑자 전환</td><td>+101.2%</td><td>+503.3%</td><td>+62.6%</td><td>+7.6%</td></tr>
+<tr><th>델타</th><td>−</td><td>−</td><td>+402.1%p</td><td class="v-off"><b>−440.6%p</b></td><td>−55.0%p</td></tr>
+</tbody>
+</table>
+</div>
+<p class="disc">2025년까지 회사 공시(IFRS 연결). 2026E~2028E FnGuide 컨센서스(12/21 조회). 강연자료의 11월 컨센서스는 2026E 266조원(+464%), 2027E 393조원(+47%), 델타 −417%p로 결론은 같습니다.</p>
+</div>
+<div>
+<h3 style="margin-top:0">신호가 꺼진 순서</h3>
+<ul class="tl num">
+<li class="gn"><b>2025.05말</b> 주봉 정배열 완성(204,500원). 강연자료는 2025.7월로 표기</li>
+<li class="r"><b>2026.06.26</b> 고점: 장중 2,987,000원, 주봉 종가 2,673,000원. 정배열 후 13개월(강연 기준 11개월)</li>
+<li class="r"><b>2026.07.03</b> 주봉 종가 2,425,000원으로 처음 4주선 아래 마감 <i>(조기 경보)</i></li>
+<li class="r"><b>2026.07.24</b> 4-13주 데드크로스, 정배열 붕괴(1,759,000원) <i>(경고)</i></li>
+<li class="r"><b>2026.08.21</b> 4-26주 데드크로스(1,730,000원) <i>(확정)</i>. 반등 뒤 10/8에 다시 데드크로스</li>
+<li class="r"><b>2026.11</b> 컨센서스로 2027E 델타 음전환 확인, 미국 반도체 섹터 9월 1위 → 12월 35위</li>
+<li class="r"><b>2026.12</b> 한국 반도체 섹터, 5월부터 지킨 1위를 복합산업에 내주고 2위</li>
+</ul>
+<div class="verdict"><small>판정</small><b>주도주 탈락 (사실상 종료)</b><p>델타 음전환 · 4-26주 데드크로스 · 섹터 순위 하락. 종료 신호 세 개가 모두 켜졌습니다.</p></div>
+<div class="note"><b>교훈: 4-26주 데드크로스만 기다리면 늦습니다.</b> 확정 신호(8/21)는 주봉 종가 고점 대비 −35% 지점이었습니다. 정배열 후 12개월이 넘고 내년 델타가 마이너스인 종목은 <b>주봉 종가 4주선 이탈(7/3, 2,425,000원)</b>에서 줄였다면 확정 신호(1,730,000원)보다 약 40% 높은 가격이었습니다.</div>
+</div>
+</div>
+</div>
+<div class="ft"><span>자료: 네이버 금융 주봉, FnGuide 컨센서스(2026.12.21 조회), SK하이닉스 공시, 한규범(2026.12.15) 랭크테이블</span><b>6</b></div>
+</section>
+
+<!-- 7. 손절·후보 찾기 -->
+<section class="pg" id="playbook">
+<div class="in">
+<span class="tag">실전 규칙</span>
+<h2>빨리 자르는 손절 사다리와 후보를 먼저 잡는 체크리스트</h2>
+<p class="lead">강연의 기준(4-13주 경고, 4-26주 확정)에 SK하이닉스에서 확인한 '조기 경보' 단계를 하나 더 얹었습니다. 시간이 오래됐고 델타가 꺾인 종목일수록 앞 단계에서 자릅니다.</p>
+<div class="stop">
+<div><small>0단계 · 상태 점검</small><b>델타 음전환 또는 정배열 12개월 경과</b><p>신규 매수 중단. 아래 단계가 오면 바로 실행할 준비.</p></div>
+<div><small>1단계 · 조기 경보</small><b>주봉 종가 4주선 이탈</b><p>0단계에 해당하면 절반 매도, 아니면 1/3 매도.</p></div>
+<div><small>2단계 · 경고</small><b>4-13주 데드크로스</b><p>남은 물량의 절반 이상 매도. 정배열 붕괴.</p></div>
+<div><small>3단계 · 확정</small><b>4-26주 데드크로스 / 섹터 1위 상실</b><p>전량 매도. 재진입은 새 정배열이 나올 때까지 보류.</p></div>
+</div>
+<p class="disc">0·1단계는 이 보고서가 SK하이닉스 사례를 바탕으로 덧붙인 규칙이고, 강연자료의 공식 기준은 2·3단계입니다. 4주선 이탈은 상승 중에도 자주 나오므로 0단계가 켜지지 않은 종목에는 일부만 줄입니다.</p>
+
+<h3>주도주 후보를 먼저 잡는 체크리스트</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>순서</th><th>조건</th><th>어디서 확인하나</th><th>안랩</th><th>지니언스</th><th>파이오링크</th></tr></thead>
+<tbody>
+<tr><th>1</th><td class="l">주봉 4·13·26·52주 정배열 완성</td><td class="l">HTS 주봉 이동평균</td><td class="v-on">충족</td><td class="v-on">충족</td><td class="v-on">충족</td></tr>
+<tr><th>2</th><td class="l">정배열 후 1년 이내</td><td class="l">정배열 완성 주 기록</td><td class="v-on">8주</td><td class="v-on">6주</td><td class="v-on">1주</td></tr>
+<tr><th>3</th><td class="l">내년 영업이익 증가율 &gt; 올해 (델타 플러스)</td><td class="l">FnGuide 연간 컨센서스</td><td class="v-on">+10.7%p</td><td class="v-off">−49.7%p</td><td>추정 없음</td></tr>
+<tr><th>4</th><td class="l">섹터 12개월 수익률 Top 10</td><td class="l">업종 랭크테이블(월별)</td><td class="v-warn">31위→확인 중</td><td class="v-warn">확인 중</td><td class="v-warn">확인 중</td></tr>
+<tr><th>5</th><td class="l">같은 업종 종목이 함께 정배열</td><td class="l">업종 구성종목 주봉</td><td class="v-on" colspan="3">보안 17종목 중 9종목</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>보안주 동반 강세: 1년 수익률</h3>
+<div class="bars num" aria-label="보안주 1년 수익률">
+<div><span>안랩</span><span class="b" style="width:100%"></span><em>+429%</em></div>
+<div><span>엑스게이트</span><span class="b" style="width:76%"></span><em>+328%</em></div>
+<div><span>지니언스</span><span class="b" style="width:53%"></span><em>+228%</em></div>
+<div><span>라온시큐어</span><span class="b" style="width:43%"></span><em>+184%</em></div>
+<div><span>파수AI</span><span class="b" style="width:37%"></span><em>+158%</em></div>
+<div><span>파이오링크</span><span class="b" style="width:35%"></span><em>+149%</em></div>
+<div><span>드림시큐리티</span><span class="b" style="width:33%"></span><em>+142%</em></div>
+<div><span>윈스테크넷</span><span class="b" style="width:29%"></span><em>+125%</em></div>
+<div><span>이글루</span><span class="b" style="width:25%"></span><em>+107%</em></div>
+<div><span>코스피</span><span class="b n" style="width:6.5%"></span><em>+28%</em></div>
+</div>
+<p class="disc">위 9종목은 모두 주봉 정배열. 나머지 8종목(수산아이앤티, 아톤, SGA솔루션즈, 휴네시온, 싸이버원, 샌즈랩, 한싹, 모니터랩)은 정배열이 아닙니다. 코스닥은 같은 기간 −17%.</p>
+
+<div class="note"><b>2027년 상반기에 볼 것.</b> 주도업종 정배열 84건 중 77%가 1~6월에 나왔고, 4~6월 수익률이 연중 가장 강했습니다. 보안주가 10~12월(84건 중 2건)에 먼저 움직인 것은 드문 경우라, 1~6월 랭크테이블에서 반도체를 끌어내리는지로 진짜 주도주인지 테마 급등인지 가려집니다. 강연의 국내 위치리스트(시총 1조 이상, 2027년 이익 100% 이상 성장)에는 세 종목 모두 들어 있지 않습니다.</div>
+</div>
+<div class="ft"><span>자료: 네이버 금융 주봉(2026.12.21), FnGuide, 한규범(2026.12.15) 주도업종 정배열 84건 통계</span><b>7</b></div>
+</section>
+
+<!-- 8. 고지사항 -->
+<section class="pg" id="disclaimer">
+<div class="in disc">
+<span class="tag">고지사항</span>
+<h3>Compliance Notice</h3>
+<p>이 자료는 개인 투자 공부를 위해 공개 자료를 정리한 것으로, KB증권이 발간한 리서치 자료가 아니며 특정 종목의 매수·매도를 권유하지 않습니다. KB증권 리서치 양식은 보기 편하도록 빌려 쓴 것입니다.</p>
+<p>주가와 이동평균은 네이버 금융 주봉 종가(2026.12.21 조회)로 계산했고, 12/21 주봉은 하루치 거래만 반영합니다. 2025년까지 실적은 각 사 공시(IFRS, 발표기준 영업이익)이며, 2026년 이후 수치는 FnGuide 컨센서스(WiseReport, 2026.12.21 조회)로 앞으로 바뀔 수 있습니다. 섹터 순위와 정배열 84건 통계, 판정 틀은 한규범 「주도주 사이클로 읽는 2027년 투자전략」(한스델타파트너스, 2026.12.15)에서 인용했습니다.</p>
+<p>손절 사다리의 0·1단계는 이 자료가 덧붙인 규칙으로, 원자료의 기준이 아니며 과거 한 사례로 만든 것이라 앞으로도 같은 결과를 보장하지 않습니다. 투자 판단과 그 결과의 책임은 투자자 본인에게 있습니다.</p>
+</div>
+<div class="ft"><span>자료: 네이버 금융, FnGuide, 각 사 공시, 한스델타파트너스</span><b>8</b></div>
+</section>
+</body>
+</html>

@@ -1,0 +1,76 @@
+name: 주도주 점검 (평일 홈페이지 · 금요일 텔레그램)
+
+# 주도주 사이클 네 가지 신호(정배열 · 실적 델타 · 업종 순위 · 시간)로 전 종목(시총 1,000억↑)과 관심 종목을 점검한다.
+#   - 평일 매일 장 마감 뒤(16:20 KST): 결과를 leader-live 브랜치 latest.json 에 덮어쓴다
+#     → 홈페이지(market-dashboard /leader/ '주도주')가 열 때마다 이 파일을 읽어 보여 준다 (2026-12-22 사용자 요청).
+#   - 금요일 실행만 텔레그램으로 보낸다 (주봉이 확정되는 날).
+# 관심 종목은 leader_watch.json 을 고치면 다음 실행부터 반영된다. 수동 실행(workflow_dispatch)은 언제든 가능.
+# leader-live 브랜치는 매번 커밋 하나로 덮어써(force push) 큰 JSON 이 저장소 기록에 쌓이지 않게 한다.
+#   그 브랜치의 state.json(지난주 업종 순위) · cons.json(컨센서스 캐시)을 다음 실행이 이어 받는다.
+on:
+  schedule:
+    - cron: "20 7 * * 1-5"   # 16:20 KST 평일 (텔레그램은 금요일만)
+  workflow_dispatch:
+    inputs:
+      send:
+        description: "텔레그램으로 보낼까요?"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write   # leader-live 브랜치 갱신
+
+concurrency:
+  group: leader-screen
+  cancel-in-progress: false
+
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: git 사용자 설정
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config core.quotepath false
+
+      - name: 지난 결과 받기 (leader-live 브랜치)
+        run: |
+          mkdir -p leader_screen
+          if git fetch -q --depth 1 origin leader-live; then
+            for f in state.json cons.json; do git show FETCH_HEAD:$f > leader_screen/$f 2>/dev/null || rm -f leader_screen/$f; done
+          fi
+          ls -la leader_screen
+
+      - name: 주도주 점검
+        run: |
+          send=--no-send
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            [ "${{ inputs.send }}" = "true" ] && send=
+          elif [ "$(TZ=Asia/Seoul date +%u)" = "5" ]; then
+            send=
+          fi
+          python leader_screen.py --no-publish $send
+
+      - name: leader-live 브랜치에 올리기
+        run: |
+          cd leader_screen
+          git init -q -b leader-live
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add latest.json latest.md state.json cons.json
+          git commit -q -m "주도주 점검 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" leader-live

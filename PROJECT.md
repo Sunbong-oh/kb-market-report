@@ -90,6 +90,15 @@ app/
 - 음성: Secrets에 `ELEVENLABS_API_KEY`·`ELEVENLABS_VOICE_ID`가 있으면 내 목소리, 없으면 edge-tts
 - 원고만 보기: `python close_briefing.py --text-only --html "latest/장마감 수급체크.html"`
 
+## 주도주 점검 (평일 홈페이지 · 금요일 텔레그램)
+- `leader_screen.py` + `.github/workflows/leader-screen.yml`. 평일 16:20 KST 에 시총 1,000억↑ 전 종목(약 1,340개)과 `leader_watch.json` 관심 종목을 주봉 정배열·실적 델타·업종 순위·시간으로 점검한다(전체 약 13분).
+- 결과는 **leader-live 브랜치**(커밋 하나로 덮어쓰기)에 `latest.json`·`latest.md`·`state.json`(지난주 업종 순위)·`cons.json`(컨센서스 캐시)로 올린다. main 에는 커밋하지 않는다.
+- 홈페이지 market-dashboard `/leader/`('주도주' 메뉴)가 열 때마다 latest.json 을 raw 주소로 바로 읽는다.
+- 텔레그램은 금요일 실행만(주봉 확정). 수동 실행은 '텔레그램으로 보낼까요?' 선택.
+- 컨센서스는 후보·관심 종목은 3일, 나머지는 7일 지나면 다시 받는다(하루 300종목 한도, 한 주면 전 종목이 돈다).
+- 판정은 원자료(한규범 PDF) 기준만 쓴다(2026-12-22 사용자 지시): 후보 = 정배열 + 내년 델타 플러스 + 업종 Top 10(정배열 후 1년 안). 탈락 = 델타 음전환·정배열 2년(공세종말점 접근) → 4-13주 DC(경고) → 4-26주 DC(확정). 4주선 이탈 같은 추가 규칙은 넣지 않는다.
+- 관심 종목은 `leader_watch.json` 을 고치면 다음 실행부터 텔레그램·홈페이지 기본 목록에 반영된다.
+
 ## 섹터 급변동 알림 (장중 텔레그램)
 
 `sector_alert.py`는 늘 떠 있는 실시간 수급 작업(`live_snapshot.py`)이 평일 09:05~15:20에 1분마다 부른다.
