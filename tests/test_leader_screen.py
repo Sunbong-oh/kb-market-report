@@ -88,3 +88,9 @@ def test_sector_ranks_median_order():
     assert rk["B"]["rank"] == 1 and rk["A"]["rank"] == 2
     assert "C" not in rk                      # 종목 수 부족
     assert rk["B"]["bull"] == 4
+
+
+def test_is_partial_weekday():
+    import leader_screen as ls
+    assert ls.is_partial("20261216") is True    # 수요일 주봉 = 진행 중
+    assert ls.is_partial("20261218") is False   # 지난 금요일 = 확정

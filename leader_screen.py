@@ -51,6 +51,8 @@ ROOT = Path(__file__).resolve().parent
 OUT_DIR = ROOT / "leader_screen"
 WATCH_FILE = ROOT / "leader_watch.json"
 STATE_FILE = OUT_DIR / "state.json"
+CONS_FILE = OUT_DIR / "cons.json"        # 연간 컨센서스 캐시 {code: {"t": "YYYY-MM-DD", "op": {연도: 억원}, "src": ...}}
+JSON_FILE = OUT_DIR / "latest.json"      # 홈페이지(market-dashboard /leader/)가 읽는 전체 결과
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36"
 API = "https://m.stock.naver.com/api"
 CHART = "https://fchart.stock.naver.com/sise.nhn?symbol={}&timeframe=week&count=120&requestType=0"
@@ -62,6 +64,10 @@ TOP_SECTOR = 10         # 업종 순위 기준
 MIN_SECTOR_STOCKS = 4   # 업종 순위를 매길 최소 종목 수 (시총 기준 통과 종목)
 MAX_LIST = 12           # 등급별로 메시지에 싣는 최대 종목 수
 TG_LIMIT = 3900
+CONS_FRESH_DAYS = 3     # 후보·관심 종목 컨센서스는 이 날수보다 오래되면 다시 받는다
+CONS_STALE_DAYS = 7     # 나머지 종목은 이 날수보다 오래된 것부터 CONS_BUDGET개씩 (한 주면 전 종목이 한 번씩 돈다)
+CONS_BUDGET = 300
+SERIES_WEEKS = 60       # 홈페이지 차트용 주봉 수 (전 종목, 종가만)
 MAS = (4, 13, 26, 52)
 
 
@@ -278,6 +284,18 @@ def load_watch() -> list[dict]:
         return []
 
 
+def load_cons() -> dict:
+    try:
+        return json.loads(CONS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_cons(cache: dict) -> None:
+    OUT_DIR.mkdir(exist_ok=True)
+    CONS_FILE.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+
+
 def load_state() -> dict:
     try:
         return json.loads(STATE_FILE.read_text(encoding="utf-8"))
@@ -302,6 +320,7 @@ def scan(limit: int | None = None) -> dict:
         try:
             d, c = weekly(u["code"])
             u["sig"] = signals(d, c)
+            u["_d"], u["_c"] = d[-SERIES_WEEKS:], c[-SERIES_WEEKS:]
             if u["sig"] is None and len(c) >= 5:   # 상장 1년 미만: 52주선을 못 그린다
                 u["short"] = {"weeks": len(c), "close": c[-1],
                               "m4": sum(c[-4:]) / 4, "m13": sum(c[-13:]) / 13 if len(c) >= 13 else None,
@@ -320,21 +339,39 @@ def scan(limit: int | None = None) -> dict:
         r["srank"] = ranks.get(r["sector"])
 
     year = now().year
+    today = now().date()
     wcodes = {w["code"] for w in watch}
-    need = [r for r in rows if (r["sig"]["bull"] and r["sig"]["bull_weeks"] <= MAX_NEW_WEEKS) or r["code"] in wcodes]
-    print(f"컨센서스 {len(need)}개 받는 중...", flush=True)
+    cache = load_cons()
 
-    def cons(r: dict) -> dict:
+    def age(code: str) -> int:
+        try:
+            return (today - datetime.strptime(cache[code]["t"], "%Y-%m-%d").date()).days
+        except (KeyError, ValueError):
+            return 9999
+
+    must = [r for r in rows if ((r["sig"]["bull"] and r["sig"]["bull_weeks"] <= MAX_NEW_WEEKS) or r["code"] in wcodes)
+            and age(r["code"]) >= CONS_FRESH_DAYS]
+    mset = {r["code"] for r in must}
+    rest = sorted((r for r in rows if r["code"] not in mset and age(r["code"]) >= CONS_STALE_DAYS),
+                  key=lambda r: (-age(r["code"]), -r["cap"]))[:0 if limit else CONS_BUDGET]
+    print(f"컨센서스 {len(must)}+{len(rest)}개 받는 중 (캐시 {len(cache)}개)...", flush=True)
+
+    def fetch(r: dict) -> None:
         op, src = consensus(r["code"])
-        r["op"], r["src"] = op, src
+        if op or r["code"] not in cache:
+            cache[r["code"]] = {"t": today.isoformat(), "op": {str(k): v for k, v in op.items()}, "src": src}
+        time.sleep(0.3)
+
+    with ThreadPoolExecutor(3) as ex:
+        list(ex.map(fetch, must + rest))
+    for r in rows:
+        c = cache.get(r["code"]) or {}
+        op = {int(k): v for k, v in (c.get("op") or {}).items()}
+        r["op"], r["src"], r["cons_t"] = op, c.get("src", ""), c.get("t")
         r["d_cur"], r["d_next"] = delta(op, year), delta(op, year + 1)
         r["g_cur"], r["g_next"] = growth(op, year), growth(op, year + 1)
         r["turn_next"] = turn(op, year + 1)
-        time.sleep(0.3)
-        return r
-
-    with ThreadPoolExecutor(3) as ex:
-        list(ex.map(cons, need))
+    save_cons(cache)
     print(f"끝 ({time.time() - t0:.0f}초)", flush=True)
     return {"rows": rows, "ranks": ranks, "watch": watch, "year": year, "short": short}
 
@@ -357,14 +394,16 @@ def line(r: dict, year: int) -> str:
 def compose(res: dict, prev: dict) -> tuple[str, dict]:
     rows, ranks, year = res["rows"], res["ranks"], res["year"]
     last = max(r["sig"]["date"] for r in rows)
-    partial = datetime.strptime(last, "%Y%m%d").weekday() < 4 or now().strftime("%Y%m%d") == last and now().hour < 16
+    partial = is_partial(last)
     L = [f"📈 주간 주도주 점검 ({last[:4]}.{last[4:6]}.{last[6:]} 주봉)", ""]
     if partial:
         L += ["※ 마지막 주봉이 아직 완성되지 않았습니다(금요일 장 마감 전 실행).", ""]
 
     # 1) 업종 순위
     top = sorted(ranks.values(), key=lambda x: x["rank"])[:TOP_SECTOR]
-    prev_rank = prev.get("ranks", {})
+    same = prev.get("date") and datetime.strptime(prev["date"], "%Y%m%d").isocalendar()[:2] == \
+        datetime.strptime(last, "%Y%m%d").isocalendar()[:2]
+    prev_rank = (prev.get("prev_ranks", {}) if same else prev.get("ranks", {})) or {}
     L.append(f"■ 업종 52주 수익률 Top {TOP_SECTOR} (네이버 업종 중앙값, 근사)")
     for s in top:
         p = prev_rank.get(s["sector"])
@@ -431,7 +470,11 @@ def compose(res: dict, prev: dict) -> tuple[str, dict]:
     L.append(f"출처: 네이버 증권 주봉·업종, FnGuide 컨센서스({now():%Y-%m-%d %H:%M} 조회). "
              "판정 틀: 한규범 「주도주 사이클로 읽는 2027년 투자전략」. 업종 순위는 네이버 업종으로 근사. "
              "규칙으로 고른 자동 점검이며 매수·매도 권유가 아닙니다.")
+    # 지난주 순위: 같은 주를 다시 돌리면(평일 매일 실행) 지난번 '지난주' 값을 그대로 쓴다
+    same_week = prev.get("date") and datetime.strptime(prev["date"], "%Y%m%d").isocalendar()[:2] == \
+        datetime.strptime(last, "%Y%m%d").isocalendar()[:2]
     state = {"date": last, "ranks": {s["sector"]: s["rank"] for s in ranks.values()},
+             "prev_ranks": prev.get("prev_ranks", {}) if same_week else prev.get("ranks", {}),
              "bull": sorted(r["code"] for r in rows if r["sig"]["bull"])}
     return "\n".join(L), state
 
@@ -452,6 +495,52 @@ def send_telegram(text: str) -> None:
         with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data=data, timeout=30) as r:
             if not json.loads(r.read().decode()).get("ok"):
                 raise RuntimeError("텔레그램 전송 실패")
+
+
+def is_partial(last: str) -> bool:
+    """마지막 주봉이 아직 진행 중인가 (금요일 장 마감 전)."""
+    n = now()
+    return datetime.strptime(last, "%Y%m%d").weekday() < 4 or (n.strftime("%Y%m%d") == last and n.hour < 16)
+
+
+def export(res: dict, state: dict) -> dict:
+    """홈페이지(market-dashboard /leader/)가 읽는 결과. 숫자는 짧게 반올림한다."""
+    rows, year = res["rows"], res["year"]
+    def rnd(v, k=1):
+        return None if v is None else round(v, k)
+
+    out_rows = []
+    wk = max((r["_d"] for r in rows), key=lambda d: (d[-1], len(d)))   # 기준 주 날짜(가장 최근·가장 긴 것)
+    for r in rows:
+        s = r["sig"]
+        lv, msg = stage(s, r.get("d_next"))
+        fresh = s["bull"] and s["bull_weeks"] <= MAX_NEW_WEEKS
+        out_rows.append({
+            "c": r["code"], "n": r["name"], "s": r["sector"], "cap": round(r["cap"]), "px": s["close"],
+            "bull": s["bull"], "bw": s["bull_weeks"], "bs": s["bull_start"],
+            "m4": round(s["m4"]), "m13": round(s["m13"]), "m26": round(s["m26"]), "m52": round(s["m52"]),
+            "r52": rnd(s["ret52"]), "r13": rnd(s["ret13"]), "hi": s["high52"], "st": rnd(s["stretch"], 2),
+            "b4": s["below4"], "x13": s["dc413"], "x26": s["dc426"],
+            "new": [k for k, f in (("4주선 이탈", "new_below4"), ("4-13 DC", "new_dc413"), ("4-26 DC", "new_dc426"),
+                                   ("정배열 붕괴", "broke"), ("정배열 완성", "new_bull")) if s[f]],
+            "dn": rnd(r.get("d_next")), "dc": rnd(r.get("d_cur")), "gn": rnd(r.get("g_next")), "gc": rnd(r.get("g_cur")),
+            "tn": r.get("turn_next", False), "src": r.get("src", ""), "ct": r.get("cons_t"),
+            "op": {str(k): v for k, v in sorted((r.get("op") or {}).items()) if year - 2 <= k <= year + 2},
+            "gr": grade(r, year) if s["bull"] else None, "fresh": fresh,
+            "lv": lv, "msg": msg, "rk": (r.get("srank") or {}).get("rank"),
+            "d1": r["_d"][-1], "cl": [round(v) for v in r["_c"]],
+        })
+    short = [{"c": c, "n": r["name"], "s": r.get("sector", ""), "d1": r["_d"][-1], "cl": [round(v) for v in r["_c"]],
+              **{k: (round(v) if isinstance(v, float) else v) for k, v in r["short"].items()}}
+             for c, r in (res.get("short") or {}).items()]
+    return {
+        "made": now().strftime("%Y-%m-%d %H:%M"), "date": state["date"], "partial": is_partial(state["date"]), "year": year,
+        "rule": {"min_cap": MIN_CAP, "new_weeks": MAX_NEW_WEEKS, "top": TOP_SECTOR, "min_sector": MIN_SECTOR_STOCKS},
+        "ranks": sorted(({"s": s["sector"], "n": s["n"], "med": round(s["med"], 1), "bull": s["bull"], "rank": s["rank"],
+                          "prev": (state.get("prev_ranks") or {}).get(s["sector"])} for s in res["ranks"].values()),
+                        key=lambda x: x["rank"]),
+        "wk": wk, "watch": res["watch"], "short": short, "rows": out_rows,
+    }
 
 
 def save(text: str, state: dict) -> list[Path]:
@@ -495,6 +584,7 @@ def main() -> int:
     text, state = compose(res, load_state())
     print(text)
     save(text, state)
+    JSON_FILE.write_text(json.dumps(export(res, state), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if not a.no_send:
         send_telegram(text)
         print("텔레그램 전송 완료")
