@@ -60,13 +60,13 @@ def base_sig(**kw):
 
 
 def test_stage_ladder():
+    # 원자료(PDF) 기준만: 4-26 DC 확정 > 4-13 DC 경고 > 델타 음전환·정배열 2년 > 정상. 4주선 이탈은 단계가 아니다.
     assert ls.stage(base_sig(dc426=True, dc413=True, below4=True), 5)[0] == 3
     assert ls.stage(base_sig(dc413=True, below4=True), 5)[0] == 2
-    assert ls.stage(base_sig(below4=True), 5)[0] == 1
-    assert "1/3" in ls.stage(base_sig(below4=True), 5)[1]
-    assert "절반" in ls.stage(base_sig(below4=True), -20)[1]       # 델타 마이너스면 더 빨리
-    assert ls.stage(base_sig(bull_weeks=60), 5)[0] == 0
-    assert ls.stage(base_sig(), -1)[0] == 0
+    assert ls.stage(base_sig(below4=True), 5)[0] == -1
+    assert ls.stage(base_sig(), -1)[0] == 1
+    assert ls.stage(base_sig(bull_weeks=104), 5)[0] == 1
+    assert ls.stage(base_sig(bull_weeks=60), 5)[0] == -1
     assert ls.stage(base_sig(), 5)[0] == -1
 
 

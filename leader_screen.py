@@ -1,10 +1,10 @@
-"""주간 주도주 점검: 새 주도주 후보와 보유·관심 종목의 손절 단계를 매주 텔레그램으로 보낸다.
+"""주도주 점검: 새 주도주 후보와 보유·관심 종목의 탈락 신호를 점검한다 (평일 홈페이지, 금요일 텔레그램).
 
 판정 틀은 한규범 「주도주 사이클로 읽는 2027년 투자전략」(2026.12.15)의 네 가지 신호다.
   ① 정배열   주봉 종가 4·13·26·52주 단순이동평균이 4 > 13 > 26 > 52 순서
   ② 실적 델타 영업이익 증가율(%)의 전년 대비 변화(%p). 내년 증가율이 올해보다 빠르면 플러스
   ③ 섹터 순위 업종 12개월(52주) 수익률 순위 Top 10
-  ④ 시간     정배열 완성 뒤 1년 이내 (2년 안에 95%가 끝남)
+  ④ 시간     정배열 완성 뒤 1년 차에 가속, 상승 국면의 95% 이상이 정배열 후 2년(104주) 안에 끝남
 
 후보 등급
   후보        최근 MAX_NEW_WEEKS주 안에 정배열 완성 + 내년 델타 플러스 + 업종 순위 Top 10
@@ -12,12 +12,10 @@
   델타 경고   정배열이지만 내년 델타 마이너스 (주도주 조건 미달)
   실적 미확인 컨센서스가 없어 델타를 계산할 수 없음
 
-손절 사다리 (관심 종목, leader_watch.json)
-  0단계 상태 점검  내년 델타 마이너스 또는 정배열 52주 이상 경과 → 신규 매수 중단
-  1단계 조기 경보  주봉 종가가 4주선 아래 (0단계면 절반, 아니면 1/3 매도)
-  2단계 경고      4주선 < 13주선 (4-13주 데드크로스)
-  3단계 확정      4주선 < 26주선 (4-26주 데드크로스)
-  0·1단계는 SK하이닉스 사례(2026.7/3 4주선 이탈 → 8/21 4-26주 데드크로스)로 덧붙인 규칙이고, 원자료 기준은 2·3단계다.
+탈락 신호 (관심 종목, leader_watch.json) — 원자료(PDF)에 있는 기준만 쓴다 (2026-12-22 사용자 지시)
+  1 공세종말점 접근  내년 실적 델타 음(-)전환, 또는 정배열 후 2년(104주) 경과
+  2 경고            4주선 < 13주선 (4-13주 데드크로스)
+  3 확정            4주선 < 26주선 (4-26주 데드크로스) → 주도주 탈락
 
 자료
   종목·업종·시총  네이버 증권 업종 API (m.stock.naver.com/api/stocks/industry)
@@ -26,7 +24,7 @@
 업종 순위는 원자료의 한스델타 자체 분류(HDIC/FICS)가 아니라 네이버 79개 업종의 52주 수익률 중앙값 순위로 근사한다.
 
 실행: python leader_screen.py [--no-send] [--no-publish] [--limit 200]
-  금요일 장 마감 뒤 돌려야 마지막 주봉이 완성된다(leader-screen.yml 이 금요일 16:20 KST 에 돌린다).
+  금요일 장 마감 뒤 돌려야 마지막 주봉이 완성된다(leader-screen.yml 이 평일 16:20 KST 에 돌리고 텔레그램은 금요일만).
 """
 
 from __future__ import annotations
@@ -261,18 +259,21 @@ def grade(r: dict, year: int) -> str:
 
 
 def stage(sig: dict, d_next: float | None) -> tuple[int, str]:
-    """손절 사다리 단계와 한 줄 설명."""
-    caution = (d_next is not None and d_next < 0) or sig["bull_weeks"] >= 52
+    """탈락 신호 단계와 한 줄 설명. 원자료(PDF) 기준만: 델타 음전환·정배열 2년 → 4-13주 DC 경고 → 4-26주 DC 확정."""
     if sig["dc426"]:
-        return 3, "3단계 확정: 4-26주 데드크로스 → 전량 매도"
+        return 3, "확정: 4-26주 데드크로스 → 주도주 탈락"
     if sig["dc413"]:
-        return 2, "2단계 경고: 4-13주 데드크로스 → 남은 물량 절반 이상 매도"
-    if sig["below4"]:
-        return 1, "1단계 조기 경보: 주봉 종가 4주선 아래 → " + ("절반 매도(0단계 해당)" if caution else "1/3 매도")
-    if caution:
-        why = "내년 델타 마이너스" if d_next is not None and d_next < 0 else f"정배열 {sig['bull_weeks']}주 경과"
-        return 0, f"0단계 점검: {why} → 신규 매수 중단"
-    return -1, "정상: 손절 신호 없음"
+        return 2, "경고: 4-13주 데드크로스"
+    why = []
+    if d_next is not None and d_next < 0:
+        why.append("내년 실적 델타 음전환")
+    if sig["bull_weeks"] >= 104:
+        why.append(f"정배열 {sig['bull_weeks']}주(2년) 경과")
+    if why:
+        return 1, "공세종말점 접근: " + " · ".join(why)
+    if not sig.get("bull", True):
+        return -1, "탈락 신호 없음 · 정배열 전이라 아직 주도주 조건 미충족"
+    return -1, "정상: 탈락 신호 없음"
 
 
 # ── 실행 ─────────────────────────────────────────────────────────────
@@ -324,7 +325,7 @@ def scan(limit: int | None = None) -> dict:
             if u["sig"] is None and len(c) >= 5:   # 상장 1년 미만: 52주선을 못 그린다
                 u["short"] = {"weeks": len(c), "close": c[-1],
                               "m4": sum(c[-4:]) / 4, "m13": sum(c[-13:]) / 13 if len(c) >= 13 else None,
-                              "below4": c[-1] < sum(c[-4:]) / 4}
+                              }
         except Exception as e:
             print("  주봉 실패:", u["code"], u["name"], type(e).__name__, e, flush=True)
             u["sig"] = None
@@ -435,10 +436,10 @@ def compose(res: dict, prev: dict) -> tuple[str, dict]:
         L.append("- 없음")
     L.append("")
 
-    # 3) 관심 종목 손절 단계
+    # 3) 관심 종목 탈락 신호
     by = {r["code"]: r for r in rows}
     if res["watch"]:
-        L.append("■ 관심 종목 손절 단계")
+        L.append("■ 관심 종목 탈락 신호 (원자료 기준)")
         for w in res["watch"]:
             r = by.get(w["code"])
             if not r:
@@ -446,18 +447,17 @@ def compose(res: dict, prev: dict) -> tuple[str, dict]:
                 if sh:
                     x = sh["short"]
                     m13 = f" / 13주 {x['m13']:,.0f}" if x["m13"] else ""
-                    L.append(f"{'🟡' if x['below4'] else '⚪'} {w.get('name', w['code'])} {x['close']:,.0f}원 · "
-                             f"상장 {x['weeks']}주라 정배열(52주선) 판정 불가"
-                             + (" · 주봉 종가 4주선 아래" if x["below4"] else ""))
+                    L.append(f"⚪ {w.get('name', w['code'])} {x['close']:,.0f}원 · "
+                             f"상장 {x['weeks']}주라 정배열(52주선) 판정 불가")
                     L.append(f"   4주 {x['m4']:,.0f}{m13}")
                 else:
                     L.append(f"- {w.get('name', w['code'])}: 주봉을 받지 못했습니다")
                 continue
             s = r["sig"]
             lv, msg = stage(s, r.get("d_next"))
-            new = [x for x, k in (("4주선 이탈", "new_below4"), ("4-13 DC", "new_dc413"), ("4-26 DC", "new_dc426"),
+            new = [x for x, k in (("4-13 DC", "new_dc413"), ("4-26 DC", "new_dc426"),
                                   ("정배열 붕괴", "broke"), ("정배열 완성", "new_bull")) if s[k]]
-            mark = {3: "🔴", 2: "🟠", 1: "🟡", 0: "⚪", -1: "🟢"}[lv]
+            mark = {3: "🔴", 2: "🟠", 1: "🟡", -1: "🟢"}[lv]
             L.append(f"{mark} {r['name']} {s['close']:,.0f}원 · {msg}")
             bull = f"정배열 {s['bull_weeks']}주" if s["bull"] else "정배열 아님"
             L.append(f"   {bull} · 4주 {s['m4']:,.0f} / 13주 {s['m13']:,.0f} / 26주 {s['m26']:,.0f} · "
@@ -466,7 +466,7 @@ def compose(res: dict, prev: dict) -> tuple[str, dict]:
         L.append("")
 
     L.append("규칙: 후보 = 정배열 완성 + 내년 델타 플러스 + 업종 Top 10 (정배열 후 1년 이내). "
-             "손절 = 4주선 이탈(조기 경보) → 4-13주 DC(경고) → 4-26주 DC(확정).")
+             "탈락 = 델타 음전환·정배열 2년(공세종말점 접근) → 4-13주 DC(경고) → 4-26주 DC(확정). 모두 원자료 기준.")
     L.append(f"출처: 네이버 증권 주봉·업종, FnGuide 컨센서스({now():%Y-%m-%d %H:%M} 조회). "
              "판정 틀: 한규범 「주도주 사이클로 읽는 2027년 투자전략」. 업종 순위는 네이버 업종으로 근사. "
              "규칙으로 고른 자동 점검이며 매수·매도 권유가 아닙니다.")
@@ -520,8 +520,8 @@ def export(res: dict, state: dict) -> dict:
             "bull": s["bull"], "bw": s["bull_weeks"], "bs": s["bull_start"],
             "m4": round(s["m4"]), "m13": round(s["m13"]), "m26": round(s["m26"]), "m52": round(s["m52"]),
             "r52": rnd(s["ret52"]), "r13": rnd(s["ret13"]), "hi": s["high52"], "st": rnd(s["stretch"], 2),
-            "b4": s["below4"], "x13": s["dc413"], "x26": s["dc426"],
-            "new": [k for k, f in (("4주선 이탈", "new_below4"), ("4-13 DC", "new_dc413"), ("4-26 DC", "new_dc426"),
+            "x13": s["dc413"], "x26": s["dc426"],
+            "new": [k for k, f in (("4-13 DC", "new_dc413"), ("4-26 DC", "new_dc426"),
                                    ("정배열 붕괴", "broke"), ("정배열 완성", "new_bull")) if s[f]],
             "dn": rnd(r.get("d_next")), "dc": rnd(r.get("d_cur")), "gn": rnd(r.get("g_next")), "gc": rnd(r.get("g_cur")),
             "tn": r.get("turn_next", False), "src": r.get("src", ""), "ct": r.get("cons_t"),
