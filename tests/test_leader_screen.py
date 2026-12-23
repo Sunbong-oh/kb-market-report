@@ -78,6 +78,18 @@ def test_grade():
     assert ls.grade({"d_next": 10, "srank": None}, 2026) == "섹터 대기"
     assert ls.grade({"d_next": -5, "srank": top}, 2026) == "델타 경고"
     assert ls.grade({"d_next": None, "srank": top}, 2026) == "실적 미확인"
+    # 업종은 Top 10 밖이어도 테마(예: 보안주(정보))가 Top 10 이면 후보
+    assert ls.grade({"d_next": 10, "srank": out, "trank": {"rank": 2}}, 2026) == "후보"
+    assert ls.grade({"d_next": 10, "srank": out, "trank": {"rank": 30}}, 2026) == "섹터 대기"
+
+
+def test_theme_ranks():
+    def row(ths, r):
+        return {"themes": ths, "sig": {"ret52": r, "bull": r > 50}}
+    rows = [row(["보안"], 200 + i) for i in range(5)] + [row(["철강"], -10 + i) for i in range(5)] + [row(["소수"], 999)]
+    tr = ls.theme_ranks(rows)
+    assert tr["보안"]["rank"] == 1 and tr["철강"]["rank"] == 2 and "소수" not in tr
+    assert ls.best_theme({"themes": ["철강", "보안"]}, tr)["theme"] == "보안"
 
 
 def test_sector_ranks_median_order():
