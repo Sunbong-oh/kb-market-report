@@ -126,3 +126,13 @@ def test_wise_breaker_keeps_fnguide_cache(monkeypatch):
     assert ls.wise_off()                                  # 연속 실패로 꺼짐
     assert cache["A"]["src"] == "FnGuide"                  # FnGuide 2년치를 네이버로 덮지 않음
     assert len(calls) <= ls.WISE_MAX_FAIL + 2             # 꺼진 뒤에는 더 묻지 않음 (스레드 3개 동시 진행분만)
+
+
+def test_rel_strength():
+    d = ["w1", "w2", "w3", "w4", "w5"]
+    c = [100, 110, 120, 130, 150]
+    idx = {"w1": 1000, "w2": 1000, "w3": 1000, "w4": 1000, "w5": 1100}
+    assert round(ls.rel_strength(d, c, idx, 4), 1) == 40.0      # 종목 +50% − 지수 +10%
+    assert ls.rel_strength(d, c, idx, 13) is None              # 주봉이 모자라면 계산 안 함
+    assert ls.rel_strength(d, c, {"w5": 1}, 4) is None          # 지수 날짜가 안 맞으면 계산 안 함
+    assert "코스닥 대비 4주 +40" in ls.rs_text({"mkt": "KQ", "rs4": 40.0, "rs13": None})

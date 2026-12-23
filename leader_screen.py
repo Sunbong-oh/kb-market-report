@@ -120,7 +120,7 @@ def universe(min_cap: float = MIN_CAP) -> list[dict]:
                 if s.get("stockEndType") != "stock" or cap < min_cap:
                     continue
                 out.setdefault(s["itemCode"], {"code": s["itemCode"], "name": s["stockName"], "sector": g["name"],
-                                               "cap": cap})
+                                               "cap": cap, "mkt": "KQ" if str(s.get("sosok")) == "1" else "KS"})
             if len(stocks) < 100:
                 break
             page += 1
@@ -174,6 +174,26 @@ def theme_ranks(rows: list[dict]) -> dict[str, dict]:
 def best_theme(r: dict, tr: dict[str, dict]) -> dict | None:
     v = [tr[t] for t in r.get("themes") or [] if t in tr]
     return min(v, key=lambda x: x["rank"]) if v else None
+
+
+INDEX = {"KS": "KOSPI", "KQ": "KOSDAQ"}
+RS_WEEKS = (4, 13)      # 참고 정보: 시장 대비 상대강도 기간 (판정에는 쓰지 않는다)
+
+
+def market_of(code: str) -> str:
+    """유니버스 밖 관심 종목의 시장(KS/KQ). 모르면 KS."""
+    try:
+        t = naver(f"/stock/{code}/basic")
+        return "KQ" if (t.get("stockExchangeType") or {}).get("code") == "KQ" else "KS"
+    except Exception:
+        return "KS"
+
+
+def rel_strength(d: list[str], c: list[float], idx: dict[str, float], k: int) -> float | None:
+    """최근 k주 종목 수익률 − 같은 기간 지수 수익률 (%p). 참고 정보로만 쓴다(사용자 요청 2026-12-23)."""
+    if len(c) <= k or d[-1] not in idx or d[-1 - k] not in idx or not c[-1 - k]:
+        return None
+    return ((c[-1] / c[-1 - k]) - (idx[d[-1]] / idx[d[-1 - k]])) * 100
 
 
 def weekly(code: str) -> tuple[list[str], list[float]]:
@@ -457,17 +477,27 @@ def scan(limit: int | None = None) -> dict:
     have = {u["code"] for u in uni}
     for w in watch:  # 관심 종목은 시총 기준과 상관없이 넣는다
         if w["code"] not in have:
-            uni.append({"code": w["code"], "name": w.get("name", w["code"]), "sector": w.get("sector", "기타"), "cap": 0})
+            uni.append({"code": w["code"], "name": w.get("name", w["code"]), "sector": w.get("sector", "기타"), "cap": 0,
+                        "mkt": market_of(w["code"])})
     if limit:
         keep = {w["code"] for w in watch}
         uni = [u for i, u in enumerate(uni) if i < limit or u["code"] in keep]
     print(f"종목 {len(uni)}개 주봉 받는 중...", flush=True)
+    idx: dict[str, dict[str, float]] = {}
+    for mk, sym in INDEX.items():
+        try:
+            idx[mk] = dict(zip(*weekly(sym)))
+        except Exception as e:
+            print("  지수 주봉 실패:", sym, type(e).__name__, e, flush=True)
+            idx[mk] = {}
 
     def work(u: dict) -> dict:
         try:
             d, c = weekly(u["code"])
             u["sig"] = signals(d, c)
             u["_d"], u["_c"] = d[-SERIES_WEEKS:], c[-SERIES_WEEKS:]
+            for k in RS_WEEKS:
+                u[f"rs{k}"] = rel_strength(d, c, idx.get(u.get("mkt", "KS"), {}), k)
             if u["sig"] is None and len(c) >= 5:   # 상장 1년 미만: 52주선을 못 그린다
                 u["short"] = {"weeks": len(c), "close": c[-1],
                               "m4": sum(c[-4:]) / 4, "m13": sum(c[-13:]) / 13 if len(c) >= 13 else None,
@@ -540,6 +570,15 @@ def line(r: dict, year: int) -> str:
             f"{year + 1}E 델타 {d} · {rank} · 52주 {pct(s['ret52'])}{warn}")
 
 
+def rs_text(r: dict) -> str:
+    """' · 코스닥 대비 4주 +12%p / 13주 +30%p' (참고 정보, 판정에는 안 씀)."""
+    v = [(k, r.get(f"rs{k}")) for k in RS_WEEKS]
+    if all(x is None for _, x in v):
+        return ""
+    mk = "코스닥" if r.get("mkt") == "KQ" else "코스피"
+    return f" · {mk} 대비 " + " / ".join(f"{k}주 {pct(x, True)}" for k, x in v if x is not None)
+
+
 def compose(res: dict, prev: dict) -> tuple[str, dict]:
     rows, ranks, year = res["rows"], res["ranks"], res["year"]
     last = max(r["sig"]["date"] for r in rows)
@@ -602,7 +641,7 @@ def compose(res: dict, prev: dict) -> tuple[str, dict]:
                     m13 = f" / 13주 {x['m13']:,.0f}" if x["m13"] else ""
                     L.append(f"⚪ {w.get('name', w['code'])} {x['close']:,.0f}원 · "
                              f"상장 {x['weeks']}주라 정배열(52주선) 판정 불가")
-                    L.append(f"   4주 {x['m4']:,.0f}{m13}")
+                    L.append(f"   4주 {x['m4']:,.0f}{m13}" + rs_text(sh))
                 else:
                     L.append(f"- {w.get('name', w['code'])}: 주봉을 받지 못했습니다")
                 continue
@@ -616,6 +655,8 @@ def compose(res: dict, prev: dict) -> tuple[str, dict]:
             L.append(f"   {bull} · 4주 {s['m4']:,.0f} / 13주 {s['m13']:,.0f} / 26주 {s['m26']:,.0f} · "
                      f"{year + 1}E 델타 {pct(r.get('d_next'), True)} · 52주 종가 고점 대비 {pct((s['close'] / s['high52'] - 1) * 100)}"
                      + (f" · 이번 주: {', '.join(new)}" if new else ""))
+            if rs_text(r):
+                L.append("   " + rs_text(r).lstrip(" ·"))
         L.append("")
 
     L.append("규칙: 후보 = 정배열 + 내년 델타 플러스 + 업종 또는 테마 Top 10 (정배열 후 1년 이내). "
@@ -672,7 +713,8 @@ def export(res: dict, state: dict) -> dict:
             "c": r["code"], "n": r["name"], "s": r["sector"], "cap": round(r["cap"]), "px": s["close"],
             "bull": s["bull"], "bw": s["bull_weeks"], "bs": s["bull_start"],
             "m4": round(s["m4"]), "m13": round(s["m13"]), "m26": round(s["m26"]), "m52": round(s["m52"]),
-            "r52": rnd(s["ret52"]), "r13": rnd(s["ret13"]), "hi": s["high52"], "st": rnd(s["stretch"], 2),
+            "r52": rnd(s["ret52"]), "r13": rnd(s["ret13"]), "rs4": rnd(r.get("rs4")), "rs13": rnd(r.get("rs13")),
+            "mk": r.get("mkt", "KS"), "hi": s["high52"], "st": rnd(s["stretch"], 2),
             "x13": s["dc413"], "x26": s["dc426"],
             "new": [k for k, f in (("4-13 DC", "new_dc413"), ("4-26 DC", "new_dc426"),
                                    ("정배열 붕괴", "broke"), ("정배열 완성", "new_bull")) if s[f]],
@@ -686,6 +728,7 @@ def export(res: dict, state: dict) -> dict:
             "d1": r["_d"][-1], "cl": [round(v) for v in r["_c"]],
         })
     short = [{"c": c, "n": r["name"], "s": r.get("sector", ""), "d1": r["_d"][-1], "cl": [round(v) for v in r["_c"]],
+              "rs4": rnd(r.get("rs4")), "rs13": rnd(r.get("rs13")), "mk": r.get("mkt", "KS"),
               **{k: (round(v) if isinstance(v, float) else v) for k, v in r["short"].items()}}
              for c, r in (res.get("short") or {}).items()]
     return {
