@@ -8,6 +8,8 @@ KB증권 Open API 가 해외 IP(GitHub 서버)를 막아 회사 PC 실행기에�
   (프로그램 매매·등락 종목수도 같은 응답). 금융투자·옵션 투자자별은 네이버가 주지 않는다.
 - 지수·선물 분봉: api.stock.naver.com/chart/domestic/{index|futures}/…/minute (장 시작부터 전부 받음)
 - 외국인 선물·현물 누적의 '분 단위 흐름'은 네이버에 과거 기록이 없어 이 작업이 1분마다 받아 쌓는다(꺼져 있던 시간은 빈칸).
+- 오늘의 강세 테마(themes·themes_date·themes_time·issues): m.stock.naver.com 테마 등락률 상위와
+  이슈 테마(app/themes.py 와 같은 규칙). 09:00 이후 오늘 장이 확인된 뒤에만, 5분 캐싱으로 받는다(2026-12-29 추가).
 - 글로벌 지수(미국·일본·중국·홍콩·대만): polling.finance.naver.com 실시간(아시아는 15~20분 지연) + 최근 1달 일봉.
 
 실행: 평일 08:30~17:20(KST) 은 1분마다 돌며 올리고(최대 5시간 40분, 끝나면 워크플로가 다음 작업을 이어 띄움),
@@ -15,8 +17,10 @@ KB증권 Open API 가 해외 IP(GitHub 서버)를 막아 회사 PC 실행기에�
 """
 from __future__ import annotations
 
+import html
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -175,6 +179,179 @@ def domestic(t: datetime, st: dict) -> None:
     fut["flows"] = [flows[k] for k in sorted(flows)]
 
 
+# ---------------- 오늘의 강세 테마 ----------------
+# app/themes.py(/api/themes)가 쓰는 것과 같은 네이버 증권 모바일 API 다.
+#   테마 목록  GET https://m.stock.naver.com/api/stocks/theme?page=1&pageSize=5     (등락률 내림차순)
+#   테마 종목  GET https://m.stock.naver.com/api/stocks/theme/{no}?page=1&pageSize=100
+#   이슈 테마: 오늘 급등주(KOSPI·KOSDAQ)의 종목 뉴스에서 같은 기사로 묶인 종목들을 하나의 이슈로 본다.
+# 매분 긁으면 부담이라 5분 동안은 받아 둔 값을 다시 쓴다. 실패해도 수급·지수 갱신은 그대로 간다.
+THEME_BASE = "https://m.stock.naver.com/api/stocks/theme"
+THEME_TTL = 300               # 초
+THEME_COUNT, THEME_LEADERS = 5, 3
+ISSUE_MIN_PCT, ISSUE_MIN_CAP = 7.0, 300   # 등락률 %, 시가총액(억원)
+MAX_ISSUE_STOCKS = 24         # 뉴스를 조회할 급등주 상한 (시간이 모자라면 뒤는 건너뛴다)
+MAX_ISSUE_SECONDS = 25        # 이슈 테마를 찾는 데 쓰는 시간 상한
+SKIP_NAME = re.compile(r"ETN|ETF|인버스|레버리지|스팩|KODEX|TIGER|RISE|ACE|SOL|PLUS|HANARO|KOSEF")
+SKIP_TITLE = re.compile(r"시황|마감|서울데이터랩|오늘의 메모|공시|장 초반|거래상위|상승률 1위|코스피\s?[\d,]+|코스닥\s?[\d,]+")
+_theme_cache: tuple[str, float, str, dict] | None = None   # (날짜, 받은 시각 epoch, 받은 시각 HH:MM, 자료)
+
+
+def _stock_pct(s: dict) -> float | None:
+    """종목 등락률: 하락(4·5)인데 양수로 오는 응답이 있어 부호를 맞춘다."""
+    pct = num(s.get("fluctuationsRatio"))
+    if pct is not None and pct > 0 and (s.get("compareToPreviousPrice") or {}).get("name") in ("FALLING", "LOWER_LIMIT"):
+        pct = -pct
+    return pct
+
+
+def _issue_label(title: str) -> str:
+    """기사 제목에서 이슈 이름: 따옴표 안 말을 우선, 없으면 앞부분."""
+    for q in re.findall(r"['‘\"“]([^'’\"”]{4,24})['’\"”]", title):
+        if not re.search(r"상한가|불기둥|폭등|급등|이 종목", q):
+            return q.strip()
+    head = re.split(r"[…·,]|\.\.\.", title)[0]
+    head = re.sub(r"\[[^\]]*\]", "", head).strip()
+    return head[:24]
+
+
+def _issue_themes(c: httpx.Client, day: str, deadline: float) -> list[dict]:
+    """같은 기사에 묶인 오늘 급등주 무리 = 이슈 테마 (app/themes.py _issues 와 같은 규칙)."""
+    risers = []
+    for mk in ("KOSPI", "KOSDAQ"):
+        try:
+            r = c.get(f"https://m.stock.naver.com/api/stocks/up/{mk}", params={"page": 1, "pageSize": 40})
+            r.raise_for_status()
+            for s in r.json().get("stocks") or []:
+                pct, cap = _stock_pct(s), num(s.get("marketValue"))
+                if (pct is not None and pct >= ISSUE_MIN_PCT and (cap or 0) >= ISSUE_MIN_CAP
+                        and not SKIP_NAME.search(s.get("stockName", ""))):
+                    risers.append({"name": s.get("stockName"), "code": s.get("itemCode"), "change_pct": pct})
+        except Exception:
+            continue
+    risers.sort(key=lambda s: s["change_pct"], reverse=True)
+    risers = risers[:MAX_ISSUE_STOCKS]
+    heads: list[list[tuple[str, str]]] = []
+    for st in risers:
+        out: list[tuple[str, str]] = []
+        if time.time() > deadline:
+            break
+        try:
+            r = c.get(f"https://m.stock.naver.com/api/news/stock/{st['code']}", params={"page": 1, "pageSize": 10})
+            data = r.json()
+        except Exception:
+            heads.append(out)
+            continue
+        rows = []
+        for g in data if isinstance(data, list) else [data]:
+            if isinstance(g, dict):
+                rows += g.get("items") or ([g] if "title" in g else [])
+        for it in rows:
+            t = html.unescape(re.sub(r"<[^>]+>", "", str(it.get("title") or ""))).strip()
+            if t and str(it.get("datetime", "")).startswith(day) and not SKIP_TITLE.search(t):
+                link = (f"https://n.news.naver.com/mnews/article/{it['officeId']}/{it['articleId']}"
+                        if it.get("officeId") and it.get("articleId") else "")
+                out.append((t, link))
+        heads.append(out)
+    by_title: dict[str, list[int]] = {}
+    links: dict[str, str] = {}
+    for i, hs in enumerate(heads):
+        for t, link in hs:
+            by_title.setdefault(t, [])
+            if i not in by_title[t]:
+                by_title[t].append(i)
+            links.setdefault(t, link)
+    parent = list(range(len(risers)))
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for t, idx in by_title.items():
+        if 2 <= len(idx) <= 8:
+            for j in idx[1:]:
+                parent[find(j)] = find(idx[0])
+    groups: dict[int, list[int]] = {}
+    for i in range(len(risers)):
+        groups.setdefault(find(i), []).append(i)
+    out_groups = []
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        shared = [(len(set(idx) & set(members)), t) for t, idx in by_title.items() if len(set(idx) & set(members)) >= 2]
+        if not shared:
+            continue
+        shared.sort(key=lambda x: (-x[0], len(x[1])))
+        title = shared[0][1]
+        stocks = sorted((risers[i] for i in members), key=lambda s: s["change_pct"], reverse=True)
+        out_groups.append({"name": _issue_label(title), "headline": title, "url": links.get(title) or None,
+                           "change_pct": round(sum(s["change_pct"] for s in stocks) / len(stocks), 2),
+                           "stocks": stocks[:6]})
+    out_groups.sort(key=lambda g: (len(g["stocks"]), g["change_pct"]), reverse=True)
+    return out_groups[:3]
+
+
+def _theme_payload(t: datetime) -> dict | None:
+    """{'themes': [...], 'issues': [...]} — 테마 목록을 못 받으면 None."""
+    with httpx.Client(headers=UA, timeout=10, follow_redirects=True) as c:
+        try:
+            r = c.get(THEME_BASE, params={"page": 1, "pageSize": THEME_COUNT})
+            r.raise_for_status()
+            groups = (r.json().get("groups") or [])[:THEME_COUNT]
+        except Exception as e:  # noqa: BLE001
+            print("  테마 목록 실패", type(e).__name__, flush=True)
+            return None
+        if not groups:
+            return None
+        themes = []
+        for g in groups:
+            leaders = []
+            try:
+                rr = c.get(f"{THEME_BASE}/{g['no']}", params={"page": 1, "pageSize": 100})
+                rr.raise_for_status()
+                rows = [{"name": s.get("stockName"), "code": s.get("itemCode"), "change_pct": _stock_pct(s)}
+                        for s in rr.json().get("stocks") or []]
+                rows = [s for s in rows if s["change_pct"] is not None]
+                leaders = sorted(rows, key=lambda s: s["change_pct"], reverse=True)[:THEME_LEADERS]
+            except Exception:  # noqa: BLE001
+                pass  # 주도주를 못 가져와도 테마 등락률은 남긴다
+            themes.append({"name": g.get("name"), "change_pct": num(g.get("changeRate")),
+                           "total": g.get("totalCount"), "rise": g.get("riseCount"),
+                           "fall": g.get("fallCount"), "steady": g.get("steadyCount"),
+                           "leaders": leaders,
+                           "url": f"https://stock.naver.com/market/stock/kr/theme/{g['no']}" if g.get("no") else None})
+        try:
+            issues = _issue_themes(c, t.strftime("%Y%m%d"), time.time() + MAX_ISSUE_SECONDS)
+        except Exception as e:  # noqa: BLE001
+            print("  이슈 테마 실패", type(e).__name__, flush=True)
+            issues = []
+        return {"themes": themes, "issues": issues}
+
+
+def themes(t: datetime, st: dict) -> None:
+    """오늘의 강세 테마를 st 에 얹는다: themes, issues, themes_date(YYYYMMDD), themes_time(HH:MM).
+
+    09:00 전에는 전일 값이 섞여 오고, 휴장일에는 오늘 장이 확인되지 않으므로(st['date'] != 오늘) 건너뛴다.
+    받아 둔 값(캐시)이 5분 안이면 그대로 다시 쓴다."""
+    global _theme_cache
+    day, hm = t.strftime("%Y%m%d"), t.strftime("%H:%M")
+    if hm < "09:00" or st.get("date") != day:
+        return
+    if _theme_cache and _theme_cache[0] == day and time.time() - _theme_cache[1] < THEME_TTL:
+        fetched_hm, data = _theme_cache[2], _theme_cache[3]
+    else:
+        data = _theme_payload(t)
+        if data is None:
+            return    # 이번에 못 받아도 오늘 아까 받아 둔 값(st)은 그대로 둔다
+        _theme_cache = (day, time.time(), hm, data)
+        fetched_hm = hm
+    st["themes"] = data["themes"]
+    st["issues"] = data.get("issues") or []
+    st["themes_date"] = day
+    st["themes_time"] = fetched_hm
+
+
 # ---------------- 해외 ----------------
 def world(t: datetime, st: dict, spark: bool) -> None:
     codes = ",".join(c for _, c, _ in WORLD)
@@ -248,8 +425,14 @@ def update(st: dict, spark: bool) -> None:
     if st.get("date") and st["date"] != t.strftime("%Y%m%d") and t.weekday() < 5 and t.strftime("%H%M") >= "0830":
         st.pop("fut", None)  # 어제 기록은 장 시작 전에 비운다
         st.pop("inv", None)
+        for k in ("themes", "issues", "themes_date", "themes_time"):
+            st.pop(k, None)  # 어제 강세 테마도 비운다 (오늘 09:00 이후 다시 받는다)
     if t.weekday() < 5:
         domestic(t, st)
+        try:
+            themes(t, st)
+        except Exception as e:  # noqa: BLE001
+            print("  테마 실패", type(e).__name__, str(e)[:200], flush=True)
     world(t, st, spark)
     st["time"] = t.strftime("%H:%M")
     st["updated"] = t.strftime("%Y-%m-%d %H:%M")
