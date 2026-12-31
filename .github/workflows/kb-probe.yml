@@ -1,42 +1,18 @@
 name: KB 응답 확인 (수동)
-
-# 야간장(18:00~06:00 KST) 동안 1분마다 코스피200 야간선물을 night-live 브랜치 night.json 으로 올린다(kis_night.py, 조회 전용).
-# market-dashboard 주요 지표 '야간선물' 카드가 읽는다. GitHub 예약이 늦게 도는 일이 많아 일찍부터 여러 번 걸어 둔다(겹치면 차례로).
-on:
-  workflow_dispatch:
-    inputs:
-      once: {description: 한 번만 올리고 끝내기, type: boolean, default: false}
-      hop: {description: (자동) 이어 띄운 횟수, type: string, default: "0"}
-
-permissions:
-  contents: write
-  actions: write
-
-concurrency:
-  group: kis-night
-  cancel-in-progress: false
-
+on: {workflow_dispatch: {}}
 jobs:
-  night:
+  probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    timeout-minutes: 10
+    env:
+      KB_OPENAPI_APP_KEY: ${{ secrets.KB_OPENAPI_APP_KEY }}
+      KB_OPENAPI_APP_SECRET: ${{ secrets.KB_OPENAPI_APP_SECRET }}
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.13"}
-      - name: 1분마다 야간선물 올리기
-        env:
-          KIS: ${{ secrets.KIS }}
-          ONCE: ${{ inputs.once && '1' || '' }}
-          GITHUB_TOKEN: ${{ github.token }}
-          PYTHONUTF8: "1"
-        run: python kis_night.py
-      - name: 다음 실행 이어 띄우기
-        if: ${{ !cancelled() && hashFiles('out/relay') != '' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HOP: ${{ inputs.hop || '0' }}
-          ONCE: ${{ inputs.once || 'false' }}
-        run: |
-          if [ "$HOP" -ge 8 ]; then echo "이어 띄우기 8번 넘음 → 멈춤"; exit 1; fi
-          gh workflow run kis-night.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" -f hop=$((HOP + 1)) -f once=$ONCE
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -r requirements.txt
+      - run: python kb_probe.py
+      - uses: actions/upload-artifact@v4
+        with: {name: ivsa0070, path: ivsa0070.json}
