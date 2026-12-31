@@ -108,8 +108,8 @@ def snapshot(k: Kis, code: str, now: dt.datetime, book: dict) -> dict:
     add_minutes(book, minutes(k, code, sd, night_hms(now, sd)))
     s = max([*rows, *book])
     sd = dt.datetime.strptime(s, "%Y%m%d").date()
-    if len(book.get(s) or {}) < 100:  # 처음(또는 이어받은 실행): 세션 처음까지 거슬러 채운다
-        hms = night_hms(now, sd)
+    if min(book.get(s) or ["99"]) > "181000":  # 처음(또는 이어받은 실행): 세션 처음까지 거슬러 채운다(한 번에 102개씩)
+        hms = min(book.get(s) or [night_hms(now, sd)])
         for _ in range(10):
             got = [x for x in minutes(k, code, sd, hms) if x["stck_bsop_date"] == s]
             if not got or not add_minutes(book, got):
