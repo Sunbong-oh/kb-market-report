@@ -8,6 +8,7 @@ import datetime as dt
 import io
 import json
 import os
+import re
 import socket
 import sys
 import time
@@ -20,6 +21,7 @@ WS = "ws://ops.koreainvestment.com:21000"
 MASTER = "https://new.real.download.dws.co.kr/common/master/fo_cme_code.mst.zip"
 KEY = os.environ.get("KIS_APP_KEY", "").strip()
 SECRET = os.environ.get("KIS_APP_SECRET", "").strip()
+RAW = os.environ.get("KIS_RAW", "")  # 앱키·앱시크릿을 한 값('KIS')에 같이 넣은 경우
 KST = dt.timezone(dt.timedelta(hours=9))
 
 
@@ -30,6 +32,18 @@ def show(title, x):
 def mask(v):
     if v and os.environ.get("GITHUB_ACTIONS"):
         print(f"::add-mask::{v}", flush=True)
+
+
+def split_raw():
+    """한 값에 섞여 있으면 길이로 나눈다(앱키 36자, 앱시크릿 180자). 조각은 먼저 가리고 길이만 출력한다."""
+    global KEY, SECRET
+    toks = re.findall(r"[A-Za-z0-9+/=]{16,}", RAW)
+    for t in toks + RAW.split():
+        if len(t) >= 6:
+            mask(t)
+    print("KIS 등록:", bool(RAW), "· 전체 글자 수", len(RAW), "· 조각 길이", [len(t) for t in toks])
+    KEY = KEY or next((t for t in toks if len(t) == 36), "")
+    SECRET = SECRET or next((t for t in toks if len(t) > 100), "")
 
 
 def reach():
@@ -101,6 +115,7 @@ async def ws_test(code):
 def main():
     now = dt.datetime.now(KST)
     print("시각(KST)", now.strftime("%Y-%m-%d %H:%M:%S"))
+    split_raw()
     reach()
     code, name = front()
     print("최근월물", code, name)
