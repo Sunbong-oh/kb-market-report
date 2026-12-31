@@ -51,7 +51,18 @@ def http(url: str, headers: dict | None = None, body: dict | None = None) -> byt
 class Kis:
     def __init__(self, key: str, secret: str):
         self.h = {"appkey": key, "appsecret": secret, "custtype": "P"}
-        j = json.loads(http(BASE + "/oauth2/tokenP", body={"grant_type": "client_credentials", "appkey": key, "appsecret": secret}))
+        body = {"grant_type": "client_credentials", "appkey": key, "appsecret": secret}
+        for i in range(4):
+            try:
+                j = json.loads(http(BASE + "/oauth2/tokenP", body=body))
+                break
+            except urllib.error.HTTPError as e:
+                err = re.search(rb'"error_code"\s*:\s*"(\w+)"', e.read() or b"")
+                err = err.group(1).decode() if err else ""
+                print("토큰 발급 거절 HTTP", e.code, err, flush=True)
+                if err != "EGW00133" or i == 3:  # EGW00133 = 1분에 한 번만 발급(이어 띄운 실행이 바로 뜬 경우) → 기다렸다 다시
+                    raise
+                time.sleep(62)
         mask(j["access_token"])
         self.h["authorization"] = "Bearer " + j["access_token"]
 
