@@ -37,7 +37,8 @@ def mask(v):
 def split_raw():
     """한 값에 섞여 있으면 길이로 나눈다(앱키 36자, 앱시크릿 180자). 조각은 먼저 가리고 길이만 출력한다."""
     global KEY, SECRET
-    toks = re.findall(r"[A-Za-z0-9+/=]{16,}", RAW)
+    # 'KEY=…', 'SECRET=…' 처럼 이름표가 붙어 있으면 뗀다(base64 의 '=' 는 끝에만 온다)
+    toks = [re.sub(r"^[A-Za-z]+=(?=.{16})", "", t) for t in re.findall(r"[A-Za-z0-9+/=]{16,}", RAW)]
     for t in toks + RAW.split():
         if len(t) >= 6:
             mask(t)
