@@ -1,59 +1,19 @@
 name: KB 응답 확인 (수동)
-# 이 브랜치 전용: 한국투자증권 키가 어떤 이름으로 등록됐는지 있음/없음만 확인한다(값은 출력하지 않음).
+# 이 브랜치에서는 한국투자증권 야간선물 시세 확인용으로 쓴다(kis_night_probe.py, 조회 전용).
 on: {workflow_dispatch: {}}
-permissions: {contents: read}
+permissions:
+  contents: read
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    env:
+      KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+      KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+      PYTHONUTF8: "1"
     steps:
-      - run: env | grep '^HAS_' | grep true || echo none
-        env:
-          HAS_secrets_KIS_APP_KEY: ${{ secrets.KIS_APP_KEY != '' }}
-          HAS_vars_KIS_APP_KEY: ${{ vars.KIS_APP_KEY != '' }}
-          HAS_secrets_KIS_APPKEY: ${{ secrets.KIS_APPKEY != '' }}
-          HAS_vars_KIS_APPKEY: ${{ vars.KIS_APPKEY != '' }}
-          HAS_secrets_KIS_KEY: ${{ secrets.KIS_KEY != '' }}
-          HAS_vars_KIS_KEY: ${{ vars.KIS_KEY != '' }}
-          HAS_secrets_KIS_API_KEY: ${{ secrets.KIS_API_KEY != '' }}
-          HAS_vars_KIS_API_KEY: ${{ vars.KIS_API_KEY != '' }}
-          HAS_secrets_KIS_OPENAPI_APP_KEY: ${{ secrets.KIS_OPENAPI_APP_KEY != '' }}
-          HAS_vars_KIS_OPENAPI_APP_KEY: ${{ vars.KIS_OPENAPI_APP_KEY != '' }}
-          HAS_secrets_KIS_OPENAPI_KEY: ${{ secrets.KIS_OPENAPI_KEY != '' }}
-          HAS_vars_KIS_OPENAPI_KEY: ${{ vars.KIS_OPENAPI_KEY != '' }}
-          HAS_secrets_KIS_APP: ${{ secrets.KIS_APP != '' }}
-          HAS_vars_KIS_APP: ${{ vars.KIS_APP != '' }}
-          HAS_secrets_APP_KEY: ${{ secrets.APP_KEY != '' }}
-          HAS_vars_APP_KEY: ${{ vars.APP_KEY != '' }}
-          HAS_secrets_APPKEY: ${{ secrets.APPKEY != '' }}
-          HAS_vars_APPKEY: ${{ vars.APPKEY != '' }}
-          HAS_secrets_KI_APP_KEY: ${{ secrets.KI_APP_KEY != '' }}
-          HAS_vars_KI_APP_KEY: ${{ vars.KI_APP_KEY != '' }}
-          HAS_secrets_KISAPPKEY: ${{ secrets.KISAPPKEY != '' }}
-          HAS_vars_KISAPPKEY: ${{ vars.KISAPPKEY != '' }}
-          HAS_secrets_KIS_ACCESS_KEY: ${{ secrets.KIS_ACCESS_KEY != '' }}
-          HAS_vars_KIS_ACCESS_KEY: ${{ vars.KIS_ACCESS_KEY != '' }}
-          HAS_secrets_KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET != '' }}
-          HAS_vars_KIS_APP_SECRET: ${{ vars.KIS_APP_SECRET != '' }}
-          HAS_secrets_KIS_APPSECRET: ${{ secrets.KIS_APPSECRET != '' }}
-          HAS_vars_KIS_APPSECRET: ${{ vars.KIS_APPSECRET != '' }}
-          HAS_secrets_KIS_SECRET: ${{ secrets.KIS_SECRET != '' }}
-          HAS_vars_KIS_SECRET: ${{ vars.KIS_SECRET != '' }}
-          HAS_secrets_KIS_API_SECRET: ${{ secrets.KIS_API_SECRET != '' }}
-          HAS_vars_KIS_API_SECRET: ${{ vars.KIS_API_SECRET != '' }}
-          HAS_secrets_KIS_OPENAPI_APP_SECRET: ${{ secrets.KIS_OPENAPI_APP_SECRET != '' }}
-          HAS_vars_KIS_OPENAPI_APP_SECRET: ${{ vars.KIS_OPENAPI_APP_SECRET != '' }}
-          HAS_secrets_KIS_OPENAPI_SECRET: ${{ secrets.KIS_OPENAPI_SECRET != '' }}
-          HAS_vars_KIS_OPENAPI_SECRET: ${{ vars.KIS_OPENAPI_SECRET != '' }}
-          HAS_secrets_KIS_SECRET_KEY: ${{ secrets.KIS_SECRET_KEY != '' }}
-          HAS_vars_KIS_SECRET_KEY: ${{ vars.KIS_SECRET_KEY != '' }}
-          HAS_secrets_KIS_APP_SECRET_KEY: ${{ secrets.KIS_APP_SECRET_KEY != '' }}
-          HAS_vars_KIS_APP_SECRET_KEY: ${{ vars.KIS_APP_SECRET_KEY != '' }}
-          HAS_secrets_APP_SECRET: ${{ secrets.APP_SECRET != '' }}
-          HAS_vars_APP_SECRET: ${{ vars.APP_SECRET != '' }}
-          HAS_secrets_APPSECRET: ${{ secrets.APPSECRET != '' }}
-          HAS_vars_APPSECRET: ${{ vars.APPSECRET != '' }}
-          HAS_secrets_KI_APP_SECRET: ${{ secrets.KI_APP_SECRET != '' }}
-          HAS_vars_KI_APP_SECRET: ${{ vars.KI_APP_SECRET != '' }}
-          HAS_secrets_KISAPPSECRET: ${{ secrets.KISAPPSECRET != '' }}
-          HAS_vars_KISAPPSECRET: ${{ vars.KISAPPSECRET != '' }}
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -q requests websockets
+      - run: python kis_night_probe.py
