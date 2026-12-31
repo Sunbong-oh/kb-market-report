@@ -1,18 +1,19 @@
 name: KB 응답 확인 (수동)
+# 이 브랜치에서는 한국투자증권 야간선물 시세 확인용으로 쓴다(kis_night_probe.py, 조회 전용).
 on: {workflow_dispatch: {}}
+permissions:
+  contents: read
 jobs:
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      KB_OPENAPI_APP_KEY: ${{ secrets.KB_OPENAPI_APP_KEY }}
-      KB_OPENAPI_APP_SECRET: ${{ secrets.KB_OPENAPI_APP_SECRET }}
+      KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+      KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.13", cache: pip}
-      - run: pip install -r requirements.txt
-      - run: python kb_probe.py
-      - uses: actions/upload-artifact@v4
-        with: {name: ivsa0070, path: ivsa0070.json}
+        with: {python-version: "3.13"}
+      - run: pip install -q requests websockets
+      - run: python kis_night_probe.py
