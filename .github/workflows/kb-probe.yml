@@ -1,43 +1,18 @@
-name: kb-probe
-on:
-  workflow_dispatch:
-permissions:
-  contents: read
+name: KB 응답 확인 (수동)
+on: {workflow_dispatch: {}}
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
+    env:
+      KB_OPENAPI_APP_KEY: ${{ secrets.KB_OPENAPI_APP_KEY }}
+      KB_OPENAPI_APP_SECRET: ${{ secrets.KB_OPENAPI_APP_SECRET }}
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.13"}
-      - name: 해외선물 시세 조회 시험(조회 전용)
-        env:
-          KIS: ${{ secrets.KIS }}
-          PYTHONUTF8: "1"
-        run: |
-          cat > p.py <<'P'
-          import os, json, time, urllib.parse, urllib.error, datetime as dt
-          from kis_night import Kis, split_key, http, BASE
-          k = Kis(*split_key(os.environ["KIS"]))
-          print("T 토큰 OK")
-          Q = "/uapi/overseas-futureoption/v1/quotations/"
-          def call(path, tr, **p):
-              time.sleep(0.5)
-              try:
-                  return json.loads(http(BASE + Q + path + "?" + urllib.parse.urlencode(p), {**k.h, "tr_id": tr}))
-              except urllib.error.HTTPError as e:
-                  return {"http": e.code, "msg1": e.read().decode("utf-8", "replace")[:300]}
-          def show(name, j):
-              print("T", name, {x: j.get(x) for x in ("http", "rt_cd", "msg_cd", "msg1") if x in j})
-              for o in ("output1", "output2", "output"):
-                  v = j.get(o)
-                  if isinstance(v, list): print("T   ", o, len(v), v[:1], v[-1:])
-                  elif v: print("T   ", o, v)
-          day = f"{dt.datetime.now(dt.timezone(dt.timedelta(hours=9))):%Y%m%d}"
-          for c in ("CLG27", "GCG27", "BONH27"):
-              show(c + " 현재가", call("inquire-price", "HHDFC55010000", SRS_CD=c))
-              show(c + " 5분봉", call("inquire-time-futurechartprice", "HHDFC55020400", SRS_CD=c, EXCH_CD="EUREX" if c[0] == "B" else "CME", START_DATE_TIME="",
-                   CLOSE_DATE_TIME=day, QRY_TP="Q", QRY_CNT="120", QRY_GAP="5", INDEX_KEY=""))
-          P
-          python p.py
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -r requirements.txt
+      - run: python kb_probe.py
+      - uses: actions/upload-artifact@v4
+        with: {name: ivsa0070, path: ivsa0070.json}
